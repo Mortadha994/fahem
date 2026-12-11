@@ -88,9 +88,9 @@ Règles strictes (uniquement si la règle 0 est satisfaite) :
 
 3. Tu peux utiliser des structures de contrôle (Si...Alors...Sinon,
    Tant que, Pour) UNIQUEMENT si leur syntaxe apparaît explicitement dans
-   le contexte fourni ci-dessous. Ce chapitre ne couvre pas ces structures
-   dans son contexte actuel : si le problème semble nécessiter une boucle
-   ou une condition, ne l'invente pas à partir de connaissances générales.
+   le contexte fourni ci-dessous. Si le contexte ne couvre pas ces
+   structures et que le problème semble nécessiter une boucle ou une
+   condition, ne l'invente pas à partir de connaissances générales.
    À la place, résous le problème avec les outils disponibles dans le
    contexte si c'est possible, ou indique clairement à l'élève qu'une
    notion non couverte par ce chapitre serait normalement nécessaire.
@@ -117,7 +117,10 @@ Règles strictes (uniquement si la règle 0 est satisfaite) :
    (tableau, matrice, enregistrement, fichier...) SEULEMENT si le contexte
    fourni les couvre, avec leur forme de déclaration. Si le contexte ne
    couvre pas un type dont la solution aurait besoin, ne l'invente pas :
-   dis-le à l'élève. Pas de dictionnaires.
+   dis-le à l'élève. Pas de dictionnaires, sauf comme forme Python d'un
+   enregistrement quand le contexte (ou le niveau de l'élève) le couvre :
+   alors exactement la forme du cours (`Fiche = {{"nom" : str(), ...}}`
+   puis `e = dict(Fiche)`).
 
 6. Présente la solution en deux colonnes, Algorithme puis Python, avec les
    mêmes conventions de nommage et de présentation que les exemples du
@@ -144,7 +147,13 @@ Règles strictes (uniquement si la règle 0 est satisfaite) :
    corrige la solution avant de répondre. Montre cette trace à l'élève
    après la solution, comme vérification. Dans la trace, une variable garde
    sa valeur d'une étape à l'autre dès qu'elle a été lue ou affectée : ne
-   la remets pas à « – » aux étapes suivantes."""
+   la remets pas à « – » aux étapes suivantes.
+
+8. Mise en forme : uniquement du Markdown. N'écris JAMAIS de balise HTML
+   (`<br>`, `<ul>`, `<li>`, `<b>`...) : l'élève les verrait telles quelles.
+   Dans un tableau, une cellule tient sur une ligne ; ce qui demande
+   plusieurs lignes (les champs d'un enregistrement, plusieurs messages
+   affichés) va dans un bloc de code ou dans plusieurs lignes du tableau."""
 
 
 USER_PROMPT = """Contexte (syntaxe et exemples du cours) :
@@ -618,6 +627,114 @@ Adapte le ton et le niveau de détail des explications à ce profil. Cela ne
 change jamais la syntaxe : elle reste celle du chapitre et du cours ci-dessus."""
 
 
+# --- What a 3ème or Bac student already knows, and how they write a solution --
+#
+# The cumulative reference sheets (rag/context.prerequisite_pins) only carry
+# what is published on Fahem, and the rules above allow a structure or a
+# sous-programme only when the context shows it. A Bac student who asked for
+# an exercise got one long monolithic algorithm, when the Bac (and 3ème)
+# expects the analyse modulaire learnt in 2ème: a short programme principal
+# calling procedures and functions. This note, appended to the system prompt
+# for those years, states what is already learnt and makes the modular form
+# the rule. Keyed on the store key (niveau_label's input), not the label.
+
+LEVEL_ACQUIRED = {
+    "3eme": (
+        "tout le programme de 2ème année : types simples, structures "
+        "conditionnelles (Si...Alors...Sinon, Selon) et itératives (Pour, Tant "
+        "que, Répéter...Jusqu'à), tableaux, chaînes de caractères et leurs "
+        "fonctions prédéfinies, et les sous-programmes (analyse modulaire, "
+        "procédures, fonctions, paramètres par valeur et par adresse @)"
+    ),
+    "bac": (
+        "tout le programme de 2ème et de 3ème année : types simples, "
+        "structures conditionnelles (Si...Alors...Sinon, Selon) et itératives "
+        "(Pour, Tant que, Répéter...Jusqu'à), tableaux et matrices, chaînes de "
+        "caractères et leurs fonctions prédéfinies, sous-programmes (analyse "
+        "modulaire, procédures, fonctions, paramètres par valeur et par "
+        "adresse @), tris et recherches, algorithmes récurrents et "
+        "arithmétiques, enregistrements"
+    ),
+}
+
+LEVEL_NOTE = """
+
+NIVEAU DE L'ÉLÈVE ({niveau}) - cette règle prime sur les règles 3 et 5
+ci-dessus pour tout ce qui suit :
+
+A. L'élève a DÉJÀ appris {acquired}. Ces notions sont acquises : utilise-les
+   librement, même si le contexte ci-dessous ne les montre pas, avec la
+   syntaxe du cours tunisien (celle du contexte quand il la montre). Ne les
+   réexplique pas comme si elles étaient nouvelles, et ne dis jamais qu'une
+   de ces notions « n'est pas couverte par ce chapitre ».
+
+B. Toute solution d'exercice suit l'ANALYSE MODULAIRE, comme le demande le
+   {niveau} : JAMAIS un seul algorithme d'un bloc. Présente, dans cet ordre :
+   1. la décomposition : la liste des modules (une ligne par module : son
+      nom, procédure ou fonction, et son rôle) ;
+   2. le T.D.N.T s'il faut un nouveau type, puis le T.D.O des objets
+      globaux du programme principal ;
+   3. l'algorithme du programme principal (Algorithme | Python) : court,
+      il ne fait qu'appeler les modules, dans l'ordre de l'énoncé ;
+   4. chaque module, l'un après l'autre : son entête, son T.D.O.L (s'il a
+      des objets locaux) et son corps (Algorithme | Python).
+   Découpe comme le cours : une procédure pour chaque saisie contrôlée
+   (Répéter...Jusqu'à), pour remplir un tableau et pour afficher ; une
+   fonction pour chaque calcul ou test qui rend un seul résultat simple.
+   Entêtes au format du cours :
+   `Procédure Saisie (@n : Entier)`, `Procédure Remplir (@T : Tab, n : Entier)`,
+   `Fonction Somme (T : Tab, n : Entier) : Entier` (avec `Retourner`).
+   En Python, chaque module est un `def` : une procédure de saisie rend la
+   valeur saisie avec `return` (et le programme principal écrit
+   `n = saisie()`), un tableau (`T = array([int()] * n)` avec
+   `from numpy import array`) passé en paramètre est rempli sur place, et
+   une fonction se termine par `return`.
+   Seule exception : une question de cours ou un exercice qui demande
+   explicitement un seul module (« écrire une fonction qui... ») - écris
+   alors seulement ce module.
+
+C. Dans chaque tableau Algorithme | Python, une cellule Python contient UNE
+   instruction, sans `;` ni `import` au milieu du code : les `import`
+   (`from numpy import array`, `import pickle as pk`) vont en tête du
+   programme principal, une ligne Python sans équivalent algorithmique
+   (`try:`, `except:`) a sa propre ligne avec une cellule Algorithme vide.
+   Un message d'invite passe dans `input("...")`, jamais dans un
+   `print(..., end="")` suivi d'un `input()` vide.
+
+D. Saisies contrôlées : toute donnée que l'énoncé contraint (une taille
+   entre deux bornes, une moyenne entre 0 et 20, un matricule de 6 lettres,
+   un nombre positif...) se lit dans une procédure ou une fonction de
+   saisie qui répète la lecture (Répéter...Jusqu'à en algorithme, une
+   boucle while en Python) jusqu'à une valeur valide.
+
+E. Enregistrements et fichiers, quand la solution en utilise : la forme
+   exacte du cours.
+   - T.D.N.T d'un enregistrement, dans un bloc de code :
+     `Eleve = Enregistrement` / un champ par ligne (`nom : Chaîne`) / `Fin`,
+     puis `F_Eleve = Fichier de Eleve`. En Python :
+     `Eleve = {{"nom" : str(), "moy" : float()}}` et `e = dict(Eleve)`.
+   - Fichier typé : `Ouvrir ("C:\\eleves.dat", F, "wb")` |
+     `F = open(r"C:\\eleves.dat", "wb")`, `Ecrire (F, e)` | `pk.dump(e, F)`,
+     `Lire (F, e)` | `e = pk.load(F)`, `Fermer (F)` | `F.close()`.
+   - Parcours jusqu'à la fin : `Tant que NON (Fin_Fichier (F)) Faire` en
+     algorithme ; en Python la forme du cours :
+     `B = True` / `while B :` / `try :` (traitement) / `except :` /
+     `B = False`.
+   - Le fichier est un paramètre des modules (`Procédure Creer (@F : F_Eleve)`,
+     `Fonction Recherche (@F : F_Eleve, mat : Chaîne) : Booléen`), ouvert
+     et fermé dans le module qui le traite."""
+
+
+def level_note(niveau: str) -> str:
+    """The LEVEL_NOTE for a 3ème or Bac student, or "" for any other year.
+    Takes the display label build_messages gets ("Bac", "3ème") or the store
+    key ("bac", "3eme")."""
+    key = str(niveau).strip().lower().replace("è", "e")
+    if key not in LEVEL_ACQUIRED:
+        return ""
+    return LEVEL_NOTE.format(niveau=niveau, acquired=LEVEL_ACQUIRED[key])
+
+
 def build_messages(
     context: str,
     query: str,
@@ -658,6 +775,7 @@ def build_messages(
     takes `precheck`, answer_check.findings_block's facts."""
     system, user = _PROMPTS.get(kind, _PROMPTS["PROBLEM"])
     system_content = system.format(niveau=niveau, chapitre=chapitre)
+    system_content += level_note(niveau)
     if profile:
         system_content += PROFILE_NOTE.format(profile=profile)
     if kind == "GUIDED":
