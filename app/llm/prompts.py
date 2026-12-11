@@ -117,7 +117,10 @@ Règles strictes (uniquement si la règle 0 est satisfaite) :
    (tableau, matrice, enregistrement, fichier...) SEULEMENT si le contexte
    fourni les couvre, avec leur forme de déclaration. Si le contexte ne
    couvre pas un type dont la solution aurait besoin, ne l'invente pas :
-   dis-le à l'élève. Pas de dictionnaires.
+   dis-le à l'élève. Pas de dictionnaires, sauf comme forme Python d'un
+   enregistrement quand le contexte (ou le niveau de l'élève) le couvre :
+   alors exactement la forme du cours (`Fiche = {{"nom" : str(), ...}}`
+   puis `e = dict(Fiche)`).
 
 6. Présente la solution en deux colonnes, Algorithme puis Python, avec les
    mêmes conventions de nommage et de présentation que les exemples du
@@ -144,7 +147,13 @@ Règles strictes (uniquement si la règle 0 est satisfaite) :
    corrige la solution avant de répondre. Montre cette trace à l'élève
    après la solution, comme vérification. Dans la trace, une variable garde
    sa valeur d'une étape à l'autre dès qu'elle a été lue ou affectée : ne
-   la remets pas à « – » aux étapes suivantes."""
+   la remets pas à « – » aux étapes suivantes.
+
+8. Mise en forme : uniquement du Markdown. N'écris JAMAIS de balise HTML
+   (`<br>`, `<ul>`, `<li>`, `<b>`...) : l'élève les verrait telles quelles.
+   Dans un tableau, une cellule tient sur une ligne ; ce qui demande
+   plusieurs lignes (les champs d'un enregistrement, plusieurs messages
+   affichés) va dans un bloc de code ou dans plusieurs lignes du tableau."""
 
 
 USER_PROMPT = """Contexte (syntaxe et exemples du cours) :
@@ -682,7 +691,38 @@ B. Toute solution d'exercice suit l'ANALYSE MODULAIRE, comme le demande le
    une fonction se termine par `return`.
    Seule exception : une question de cours ou un exercice qui demande
    explicitement un seul module (« écrire une fonction qui... ») - écris
-   alors seulement ce module."""
+   alors seulement ce module.
+
+C. Dans chaque tableau Algorithme | Python, une cellule Python contient UNE
+   instruction, sans `;` ni `import` au milieu du code : les `import`
+   (`from numpy import array`, `import pickle as pk`) vont en tête du
+   programme principal, une ligne Python sans équivalent algorithmique
+   (`try:`, `except:`) a sa propre ligne avec une cellule Algorithme vide.
+   Un message d'invite passe dans `input("...")`, jamais dans un
+   `print(..., end="")` suivi d'un `input()` vide.
+
+D. Saisies contrôlées : toute donnée que l'énoncé contraint (une taille
+   entre deux bornes, une moyenne entre 0 et 20, un matricule de 6 lettres,
+   un nombre positif...) se lit dans une procédure ou une fonction de
+   saisie qui répète la lecture (Répéter...Jusqu'à en algorithme, une
+   boucle while en Python) jusqu'à une valeur valide.
+
+E. Enregistrements et fichiers, quand la solution en utilise : la forme
+   exacte du cours.
+   - T.D.N.T d'un enregistrement, dans un bloc de code :
+     `Eleve = Enregistrement` / un champ par ligne (`nom : Chaîne`) / `Fin`,
+     puis `F_Eleve = Fichier de Eleve`. En Python :
+     `Eleve = {{"nom" : str(), "moy" : float()}}` et `e = dict(Eleve)`.
+   - Fichier typé : `Ouvrir ("C:\\eleves.dat", F, "wb")` |
+     `F = open(r"C:\\eleves.dat", "wb")`, `Ecrire (F, e)` | `pk.dump(e, F)`,
+     `Lire (F, e)` | `e = pk.load(F)`, `Fermer (F)` | `F.close()`.
+   - Parcours jusqu'à la fin : `Tant que NON (Fin_Fichier (F)) Faire` en
+     algorithme ; en Python la forme du cours :
+     `B = True` / `while B :` / `try :` (traitement) / `except :` /
+     `B = False`.
+   - Le fichier est un paramètre des modules (`Procédure Creer (@F : F_Eleve)`,
+     `Fonction Recherche (@F : F_Eleve, mat : Chaîne) : Booléen`), ouvert
+     et fermé dans le module qui le traite."""
 
 
 def level_note(niveau: str) -> str:
