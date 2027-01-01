@@ -35,14 +35,20 @@ export const VERDICT_LABELS = {
 export const MISTAKES = {
   operator: {
     label: "Opérateur Python dans l'algorithme",
+    wrong: "a // b",
+    right: "a div b",
     tip: "En algorithme : div, mod, ≠, ≤, ≥, ET, OU, NON - jamais //, %, !=, <=, and, or.",
   },
   assignment: {
     label: "Affectation écrite avec =",
-    tip: "En algorithme, on affecte avec ← : somme ← a + b.",
+    wrong: "somme = a + b",
+    right: "somme ← a + b",
+    tip: "En algorithme, on affecte toujours avec ←.",
   },
   lire: {
     label: "Type écrit dans Lire",
+    wrong: "Lire (x : entier)",
+    right: "Lire (x)",
     tip: "Lire (x) seulement : le type va dans le tableau de déclaration.",
   },
   declaration: {
@@ -50,3 +56,24 @@ export const MISTAKES = {
     tip: "Avant l'algorithme : le tableau Objet | Nature/type avec chaque variable.",
   },
 };
+
+/**
+ * The one exercise to offer first: in the chapter the student last worked on
+ * (their latest checked solution), else the first chapter they have begun,
+ * else the first with anything left. Inside it, an exercise left half-way
+ * comes before a new one. null when everything is solved.
+ */
+export function pickNext({ chapters, recent_checks }) {
+  const open = chapters.filter((c) => c.next_exercise);
+  const last = recent_checks[0]?.chapitre;
+  const chapter =
+    open.find((c) => String(c.id) === String(last)) ??
+    open.find((c) => c.started > 0) ??
+    open[0];
+  if (!chapter) return null;
+  return {
+    chapter,
+    exercise:
+      chapter.exercises.find((e) => e.status === "started") ?? chapter.next_exercise,
+  };
+}
