@@ -63,7 +63,7 @@ export default function ProgressPage() {
   };
 
   return (
-    <main className="page">
+    <main className="page page-progress">
       <header className="page-head">
         <h1>Ma progression</h1>
         <p className="page-muted">
