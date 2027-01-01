@@ -77,3 +77,18 @@ export function pickNext({ chapters, recent_checks }) {
       chapter.exercises.find((e) => e.status === "started") ?? chapter.next_exercise,
   };
 }
+
+// Left half-way first, then not tried yet, then to redo without the solution.
+const TODO_ORDER = ["started", null, "solution_seen"];
+
+/**
+ * The few exercises of a chapter worth showing here, with their number in it.
+ * Bounded on purpose: a chapter can hold 75 of them, and its own page is the
+ * full list.
+ */
+export function exercisesToDo(chapter, limit = 5) {
+  const numbered = chapter.exercises.map((e, i) => ({ ...e, number: i + 1 }));
+  return TODO_ORDER.flatMap((status) =>
+    numbered.filter((e) => (e.status ?? null) === status)
+  ).slice(0, limit);
+}

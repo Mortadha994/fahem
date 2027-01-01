@@ -7,6 +7,7 @@ import {
   EXERCISE_STATUS,
   MISTAKES,
   VERDICT_LABELS,
+  exercisesToDo,
   fetchProgress,
   pickNext,
 } from "../lib/progressApi.js";
@@ -19,14 +20,14 @@ import EmptyState from "../components/ui/EmptyState.jsx";
 import Skeleton from "../components/ui/Skeleton.jsx";
 import CountUp from "../components/CountUp.jsx";
 import { Burst } from "../components/learning/Learning.jsx";
-import { chapterNumber } from "../lib/chapterNumber.js";
+import { chapterNumber, niveauOfChapter } from "../lib/chapterNumber.js";
+import { NIVEAUX } from "../lib/profile.js";
 
 const CHECKS_SHOWN = 4;
 
 /**
- * Ma progression: the one exercise to do next, the overall count, then each
- * chapter with a tile per exercise (réussi, solution vue, commencé), the
- * solutions they had checked, and the notation mistakes that keep coming back.
+ * Ma progression: the one exercise to do next, the overall count, then one
+ * line per chapter that opens on the next few exercises, the solutions they had checked, and the notation mistakes that keep coming back.
  * Everything comes from GET /progress, which derives it from their discussions.
  */
 export default function ProgressPage() {
@@ -96,26 +97,7 @@ export default function ProgressPage() {
         >
           <Hero data={data} onOpen={openExercise} />
 
-          <section className="prog-chapters" aria-labelledby="chapters-title">
-            <div className="prog-section-head">
-              <h2 id="chapters-title" className="prog-section-title">
-                Chapitres
-              </h2>
-              <p className="prog-legend">
-                <span className="prog-dot is-done" /> Réussi
-                <span className="prog-dot is-seen" /> Solution vue
-                <span className="prog-dot is-started" /> Commencé
-              </p>
-            </div>
-            {data.chapters.length === 0 && (
-              <EmptyState size="sm">
-                Aucun chapitre disponible pour l'instant.
-              </EmptyState>
-            )}
-            {data.chapters.map((c) => (
-              <ChapterRow key={c.id} chapter={c} onOpen={openExercise} />
-            ))}
-          </section>
+          <Chapters data={data} onOpen={openExercise} />
 
           <div className="prog-side">
             <Checks checks={data.recent_checks} onOpen={openDiscussion} />
@@ -130,75 +112,169 @@ export default function ProgressPage() {
   );
 }
 
-/** One chapter: score, bar, and a tile per exercise. Open while in progress. */
-function ChapterRow({ chapter: c, onOpen }) {
-  const finished = c.total > 0 && c.done === c.total;
-  const [open, setOpen] = useState(c.started > 0 && !finished);
-  const tilesId = `prog-tiles-${c.id}`;
+const isFinished = (c) => c.total > 0 && c.done === c.total;
+
+/**
+ * One line per chapter, one chapter open at a time, the finished ones folded:
+ * the section stays about a screen tall however many exercises there are.
+ * Grouped by year only for an account that sees several (an admin).
+ */
+function Chapters({ data, onOpen }) {
+  const { chapters } = data;
+  const [openId, setOpenId] = useState(() => pickNext(data)?.chapter.id ?? null);
+  const current = chapters.filter((c) => !isFinished(c));
+  const finished = chapters.filter(isFinished);
+  const [showFinished, setShowFinished] = useState(current.length === 0);
+
+  const years = NIVEAUX.map((n) => ({
+    ...n,
+    chapters: current.filter((c) => niveauOfChapter(c.id) === n.id),
+  })).filter((y) => y.chapters.length > 0);
+  const other = current.filter(
+    (c) => !NIVEAUX.some((n) => n.id === niveauOfChapter(c.id))
+  );
+  if (other.length > 0) years.push({ id: "other", label: "Autres", chapters: other });
+  const manyYears = new Set(chapters.map((c) => niveauOfChapter(c.id))).size > 1;
+
+  const row = (c, withYear = false) => (
+    <ChapterRow
+      key={c.id}
+      chapter={c}
+      year={
+        withYear ? NIVEAUX.find((n) => n.id === niveauOfChapter(c.id))?.label : null
+      }
+      open={openId === c.id}
+      onToggle={() => setOpenId((id) => (id === c.id ? null : c.id))}
+      onOpen={onOpen}
+    />
+  );
+
   return (
-    <m.article className="prog-card surface" variants={rise}>
-      <header className="prog-card-head">
-        <div>
-          <p className="prog-card-meta">Chapitre {chapterNumber(c.id)}</p>
-          <h3 className="prog-card-title">
-            <Link to={`/chapitre/${c.id}`}>{c.title}</Link>
-          </h3>
+    <m.section
+      className="prog-chapters"
+      variants={rise}
+      aria-labelledby="chapters-title"
+    >
+      <h2 id="chapters-title" className="prog-section-title">
+        Chapitres
+      </h2>
+      {chapters.length === 0 && (
+        <EmptyState size="sm">Aucun chapitre disponible pour l'instant.</EmptyState>
+      )}
+      {years.map((y) => (
+        <div key={y.id} className="prog-year">
+          {manyYears && <h3 className="prog-year-title">{y.label}</h3>}
+          <ul className="prog-rows surface">{y.chapters.map((c) => row(c))}</ul>
         </div>
-        {finished ? (
-          <Badge tone="success">
+      ))}
+      {finished.length > 0 && (
+        <div className="prog-year">
+          <button
+            type="button"
+            className="prog-toggle"
+            aria-expanded={showFinished}
+            onClick={() => setShowFinished((v) => !v)}
+          >
             <span className="prog-trophy" aria-hidden="true">
               🏆
               <Burst count={16} spread={80} />
             </span>
-            Terminé
-          </Badge>
-        ) : (
-          c.total > 0 && (
-            <p className="prog-score">
-              <b>{c.done}</b> / {c.total}
-              <span className="sr-only"> réussis</span>
-            </p>
-          )
-        )}
-      </header>
-
-      {c.total === 0 ? (
-        <p className="page-muted prog-none">Pas encore d'exercices dans ce chapitre.</p>
-      ) : (
-        <>
-          <StackedBar chapter={c} />
-          <button
-            type="button"
-            className="prog-toggle"
-            aria-expanded={open}
-            aria-controls={tilesId}
-            onClick={() => setOpen((v) => !v)}
-          >
-            {open ? "Masquer les exercices" : `Voir les ${c.total} exercices`}
+            {finished.length > 1
+              ? `${finished.length} chapitres terminés`
+              : "1 chapitre terminé"}
             <span className="prog-chevron" aria-hidden="true" />
           </button>
-          <ol id={tilesId} className="prog-tiles" hidden={!open}>
-            {c.exercises.map((e, i) => {
-              const title = exerciseTitle(e.question);
-              const status = EXERCISE_STATUS[e.status]?.label ?? "À faire";
+          {showFinished && (
+            <ul className="prog-rows surface">
+              {finished.map((c) => row(c, manyYears))}
+            </ul>
+          )}
+        </div>
+      )}
+    </m.section>
+  );
+}
+
+/** One chapter on one line; open, the next few exercises to do in it. */
+function ChapterRow({ chapter: c, year, open, onToggle, onOpen }) {
+  const panelId = `prog-panel-${c.id}`;
+  const todo = open ? exercisesToDo(c) : [];
+  const begun = c.started - c.done - c.solution_seen;
+  return (
+    <li className="prog-row">
+      <button
+        type="button"
+        className="prog-row-head"
+        aria-expanded={open}
+        aria-controls={panelId}
+        onClick={onToggle}
+      >
+        <span className="prog-row-name">
+          <span className="prog-row-meta">
+            {year && `${year} · `}Chapitre {chapterNumber(c.id)}
+          </span>
+          <span className="prog-row-title">{c.title}</span>
+        </span>
+        {c.total > 0 ? (
+          <>
+            <StackedBar chapter={c} />
+            <span className="prog-score">
+              <b>{c.done}</b> / {c.total}
+              <span className="sr-only"> réussis</span>
+            </span>
+          </>
+        ) : (
+          <span className="prog-row-none">Bientôt</span>
+        )}
+        <span className="prog-chevron" aria-hidden="true" />
+      </button>
+
+      <div id={panelId} className="prog-panel" hidden={!open}>
+        {c.started > 0 && (
+          <p className="prog-legend">
+            <span>
+              <i className="prog-dot is-done" /> {c.done} réussi{c.done > 1 && "s"}
+            </span>
+            {c.solution_seen > 0 && (
+              <span>
+                <i className="prog-dot is-seen" /> {c.solution_seen} avec la solution
+              </span>
+            )}
+            {begun > 0 && (
+              <span>
+                <i className="prog-dot is-started" /> {begun} à terminer
+              </span>
+            )}
+          </p>
+        )}
+        {todo.length > 0 && (
+          <ul className="prog-todo">
+            {todo.map((e) => {
+              const status = EXERCISE_STATUS[e.status];
               return (
                 <li key={e.id}>
                   <button
                     type="button"
-                    className={`prog-tile${e.status ? ` is-${e.status.replace("_", "-")}` : ""}`}
-                    title={`${title} · ${status}`}
-                    aria-label={`Exercice ${i + 1}, ${status} : ${title}`}
+                    className="prog-todo-item"
                     onClick={() => onOpen(c.id, e)}
                   >
-                    {i + 1}
+                    <span className="prog-todo-num">{e.number}</span>
+                    <span className="prog-todo-title">{exerciseTitle(e.question)}</span>
+                    {status && <Badge tone={status.tone}>{status.label}</Badge>}
                   </button>
                 </li>
               );
             })}
-          </ol>
-        </>
-      )}
-    </m.article>
+          </ul>
+        )}
+        <Link to={`/chapitre/${c.id}`} className="prog-all">
+          {c.total > 1
+            ? `Voir le cours et les ${c.total} exercices`
+            : "Voir le chapitre"}{" "}
+          <span aria-hidden="true">→</span>
+        </Link>
+      </div>
+    </li>
   );
 }
 
@@ -434,7 +510,7 @@ function StackedBar({ chapter }) {
     ["is-started", chapter.started - chapter.done - chapter.solution_seen],
   ];
   return (
-    <div
+    <span
       className="prog-bar"
       role="img"
       aria-label={`${chapter.done} réussis, ${chapter.solution_seen} avec la solution vue, ${
@@ -454,6 +530,6 @@ function StackedBar({ chapter }) {
           />
         ) : null
       )}
-    </div>
+    </span>
   );
 }
