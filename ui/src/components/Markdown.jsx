@@ -1,3 +1,4 @@
+import { useContext } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import rehypeHighlight from "rehype-highlight";
@@ -5,6 +6,7 @@ import remarkAlgoTable from "../lib/remarkAlgoTable.js";
 import { stripAbsentTableNotes } from "../lib/algoNotation.js";
 import { AlgoHeaderCell, AlgoBodyCell } from "./AlgoCode.jsx";
 import PythonRunner from "./PythonRunner.jsx";
+import { SolutionContext } from "../lib/solutionContext.js";
 
 // Highlighting is deliberately tag-only (`detect: false`, the default, set
 // explicitly here so nobody "fixes" it later).
@@ -47,7 +49,31 @@ function ScrollTable({ node: _node, "data-python-code": pythonCode, ...rest }) {
   );
 }
 
-const COMPONENTS = { th: AlgoHeaderCell, td: AlgoBodyCell, table: ScrollTable };
+// A line quoted in the explanation (`a ← b`) that is in the solution on show:
+// pressing it lights the line up in the panel (WorkPanel.jsx).
+function InlineCode({ node: _node, children, ...rest }) {
+  const work = useContext(SolutionContext);
+  const text = typeof children === "string" ? children : "";
+  if (!work || !text || rest.className || !work.has(text))
+    return <code {...rest}>{children}</code>;
+  return (
+    <button
+      type="button"
+      className="line-ref"
+      onClick={() => work.show(text)}
+      title="Voir cette ligne dans la solution"
+    >
+      <code>{children}</code>
+    </button>
+  );
+}
+
+const COMPONENTS = {
+  code: InlineCode,
+  th: AlgoHeaderCell,
+  td: AlgoBodyCell,
+  table: ScrollTable,
+};
 
 export default function Markdown({ children }) {
   return (

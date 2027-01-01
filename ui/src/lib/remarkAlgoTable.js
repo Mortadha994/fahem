@@ -158,7 +158,7 @@ function realignPythonColumn(table, algoIndex, pythonIndex) {
  * raw `html` nodes entirely, which is exactly the node type a literal <br>
  * parses as, so it would silently rejoin the lines it's supposed to split.
  */
-function extractCellText(node) {
+export function extractCellText(node) {
   if (node.type === "text") return node.value;
   if (node.type === "inlineCode") return node.value;
   if (node.type === "html") return /^<br\s*\/?>$/i.test(node.value.trim()) ? "\n" : "";

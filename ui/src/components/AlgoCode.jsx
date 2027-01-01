@@ -47,7 +47,7 @@ export function AlgoBodyCell({
  * joined by a literal <br> (remarkAlgoTable.js turns each into "\n") - each
  * segment is tokenized on its own line and rejoined with a real <br/>.
  */
-function AlgoLine({ text }) {
+export function AlgoLine({ text }) {
   const [, forceRender] = useState(0);
 
   useEffect(() => onAlgoHighlighterReady(() => forceRender((n) => n + 1)), []);
@@ -79,7 +79,7 @@ function AlgoLine({ text }) {
 }
 
 /** Copies plain text via the Clipboard API; swaps to a checkmark for 1.5s. */
-function CopyButton({ getText }) {
+export function CopyButton({ getText, label = "Copier le pseudocode" }) {
   const [copied, setCopied] = useState(false);
 
   async function handleClick() {
@@ -98,8 +98,8 @@ function CopyButton({ getText }) {
       type="button"
       className="algo-copy-btn"
       onClick={handleClick}
-      aria-label={copied ? "Copié" : "Copier le pseudocode"}
-      title={copied ? "Copié" : "Copier le pseudocode"}
+      aria-label={copied ? "Copié" : label}
+      title={copied ? "Copié" : label}
     >
       {copied ? <CheckIcon /> : <CopyIcon />}
     </button>

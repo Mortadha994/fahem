@@ -1,6 +1,7 @@
 import { memo, useState } from "react";
 import * as m from "motion/react-m";
 import Markdown from "./Markdown.jsx";
+import SolutionCard from "./SolutionCard.jsx";
 import NavIcon from "./NavIcon.jsx";
 import GroundingStrip from "./GroundingStrip.jsx";
 import Alert from "./ui/Alert.jsx";
@@ -61,6 +62,8 @@ function Message({
   discussionMode = null,
   fresh = false,
   live = false,
+  // The full solution in this answer, taken to the workspace (lib/solution.js).
+  solution = null,
 }) {
   if (message.role === "user") {
     return (
@@ -158,7 +161,12 @@ function Message({
                 fresh={fresh}
               />
             ) : (
-              <Markdown>{content}</Markdown>
+              <Answer
+                id={message.id}
+                content={content}
+                solution={solution}
+                streaming={writing}
+              />
             )
           ) : (
             streaming && (
@@ -342,6 +350,18 @@ function MessageFooter({ status, warnings, pinned, retrieved, tools }) {
         </ul>
       )}
     </footer>
+  );
+}
+
+/** The explanation, with a card where the solution was. */
+function Answer({ id, content, solution, streaming }) {
+  if (!solution) return <Markdown>{content}</Markdown>;
+  return (
+    <>
+      {solution.before && <Markdown>{solution.before}</Markdown>}
+      <SolutionCard id={id} solution={solution} streaming={streaming} />
+      {solution.after && <Markdown>{solution.after}</Markdown>}
+    </>
   );
 }
 

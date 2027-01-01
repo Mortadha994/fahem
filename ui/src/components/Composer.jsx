@@ -54,10 +54,13 @@ export default function Composer({
   attachError,
   onAttach,
   onRemoveAttachment,
+  // Lets the start screen's "Photo ou PDF" open the file picker.
+  fileInputRef,
 }) {
   const ref = useRef(null);
   const fileRef = useRef(null);
   const [dragging, setDragging] = useState(false);
+  const [width, setWidth] = useState(0);
   // The keyboard legend is only worth screen space while the box is in use.
   const [focused, setFocused] = useState(false);
   const keys = focused && !dragging;
@@ -78,7 +81,16 @@ export default function Composer({
     const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
     el.style.height = `${Math.min(el.scrollHeight, 13.75 * rem)}px`;
     // followUp and mode change the placeholder, which can wrap on a phone.
-  }, [value, followUp, mode]);
+  }, [value, followUp, mode, width]);
+
+  // So does the box's own width, which the solution panel takes from.
+  useEffect(() => {
+    const watch = new ResizeObserver(([entry]) =>
+      setWidth(Math.round(entry.contentRect.width))
+    );
+    watch.observe(ref.current);
+    return () => watch.disconnect();
+  }, []);
 
   // The server declines anything past its cap; say so here, before sending,
   // instead of letting a long statement come back as a refusal.
@@ -220,7 +232,10 @@ export default function Composer({
             left, what to do with it (check, send) on the right. */}
         <div className="composer-bar">
           <input
-            ref={fileRef}
+            ref={(el) => {
+              fileRef.current = el;
+              if (fileInputRef) fileInputRef.current = el;
+            }}
             type="file"
             accept={ATTACHMENT_TYPES.join(",")}
             className="sr-only"
