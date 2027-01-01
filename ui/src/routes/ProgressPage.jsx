@@ -3,7 +3,14 @@ import { Link, useNavigate } from "react-router-dom";
 import * as m from "motion/react-m";
 import { SPRING_ENTER, rise, stagger } from "../lib/motion.js";
 import { UnauthorizedError } from "../lib/chapters.js";
-import { MISTAKES, VERDICT_LABELS, fetchProgress } from "../lib/progressApi.js";
+import {
+  EXERCISE_STATUS,
+  MISTAKES,
+  VERDICT_LABELS,
+  exercisesToDo,
+  fetchProgress,
+  pickNext,
+} from "../lib/progressApi.js";
 import { exerciseTitle } from "../lib/exercises.js";
 import { useAuth } from "../lib/authContext.js";
 import { useChatSessions } from "../lib/chatSessionsContext.js";
@@ -13,12 +20,14 @@ import EmptyState from "../components/ui/EmptyState.jsx";
 import Skeleton from "../components/ui/Skeleton.jsx";
 import CountUp from "../components/CountUp.jsx";
 import { Burst } from "../components/learning/Learning.jsx";
-import { chapterNumber } from "../lib/chapterNumber.js";
+import { chapterNumber, niveauOfChapter } from "../lib/chapterNumber.js";
+import { NIVEAUX } from "../lib/profile.js";
+
+const CHECKS_SHOWN = 4;
 
 /**
- * Ma progression: where the student is in each chapter (réussis by themselves,
- * solution vue, commencés), what to do next, the solutions they had checked,
- * and the notation mistakes that keep coming back - with the rule to remember.
+ * Ma progression: the one exercise to do next, the overall count, then one
+ * line per chapter that opens on the next few exercises, the solutions they had checked, and the notation mistakes that keep coming back.
  * Everything comes from GET /progress, which derives it from their discussions.
  */
 export default function ProgressPage() {
@@ -42,12 +51,16 @@ export default function ProgressPage() {
     };
   }, [onUnauthorized]);
 
+  /** Back to its discussion if there is one, else a new one with the énoncé. */
   const openDiscussion = (sessionId) => {
     setActiveId(sessionId);
     navigate("/chat");
   };
-  const startExercise = (chapterId, question) =>
-    navigate("/chat", { state: { problem: question, chapitre: chapterId } });
+  const openExercise = (chapterId, exercise) => {
+    if (exercise.session_id) openDiscussion(exercise.session_id);
+    else
+      navigate("/chat", { state: { problem: exercise.question, chapitre: chapterId } });
+  };
 
   return (
     <main className="page">
@@ -65,9 +78,13 @@ export default function ProgressPage() {
         </Alert>
       )}
       {!data && !failed && (
-        <div className="prog-grid" aria-hidden="true">
-          <Skeleton height="12rem" radius="lg" />
-          <Skeleton height="12rem" radius="lg" />
+        <div role="status">
+          <span className="sr-only">Chargement…</span>
+          <div className="prog" aria-hidden="true">
+            <Skeleton className="prog-wide" height="13rem" radius="lg" />
+            <Skeleton height="18rem" radius="lg" />
+            <Skeleton height="18rem" radius="lg" />
+          </div>
         </div>
       )}
 
@@ -78,165 +95,288 @@ export default function ProgressPage() {
           initial="hidden"
           animate="show"
         >
-          <Summary chapters={data.chapters} />
+          <Hero data={data} onOpen={openExercise} />
 
-          <section className="prog-chapters" aria-label="Chapitres">
-            {data.chapters.length === 0 && (
-              <EmptyState size="sm">
-                Aucun chapitre disponible pour l'instant.
-              </EmptyState>
-            )}
-            {data.chapters.map((c) => (
-              <m.article
-                key={c.id}
-                className="prog-card surface"
-                variants={rise}
-                whileHover={{ y: -3 }}
-              >
-                <header className="prog-card-head">
-                  <div>
-                    <p className="prog-card-meta">Chapitre {chapterNumber(c.id)}</p>
-                    <h2 className="prog-card-title">
-                      <Link to={`/chapitre/${c.id}`}>{c.title}</Link>
-                    </h2>
-                  </div>
-                  <p className="prog-score">
-                    <CountUp className="prog-score-num" value={c.done} />
-                    <span className="prog-score-total"> / {c.total} réussis</span>
-                  </p>
-                </header>
-
-                <StackedBar chapter={c} />
-                <p className="prog-legend">
-                  <span className="prog-dot is-done" /> Réussis {c.done}
-                  <span className="prog-dot is-seen" /> Solution vue {c.solution_seen}
-                  <span className="prog-dot is-started" /> Commencés{" "}
-                  {c.started - c.done - c.solution_seen}
-                </p>
-
-                {c.next_exercise ? (
-                  <div className="prog-next">
-                    <p className="prog-next-label">
-                      {c.next_exercise.status ? "À terminer" : "Prochain exercice"}
-                    </p>
-                    <p className="prog-next-title">
-                      {exerciseTitle(c.next_exercise.question)}
-                    </p>
-                    <div className="prog-next-actions">
-                      {c.next_exercise.session_id ? (
-                        <button
-                          type="button"
-                          className="guided-btn is-primary"
-                          onClick={() => openDiscussion(c.next_exercise.session_id)}
-                        >
-                          Reprendre →
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          className="guided-btn is-primary"
-                          onClick={() => startExercise(c.id, c.next_exercise.question)}
-                        >
-                          Commencer →
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                ) : (
-                  c.total > 0 && (
-                    <p className="prog-all-done">
-                      <span className="prog-trophy">
-                        🏆
-                        <Burst count={16} spread={80} />
-                      </span>
-                      Tous les exercices de ce chapitre sont réussis !
-                    </p>
-                  )
-                )}
-              </m.article>
-            ))}
-          </section>
+          <Chapters data={data} onOpen={openExercise} />
 
           <div className="prog-side">
-            <m.section
-              className="prog-card surface"
-              variants={rise}
-              aria-labelledby="checks-title"
-            >
-              <h2 id="checks-title" className="prog-card-title">
-                Mes solutions vérifiées
-              </h2>
-              {data.recent_checks.length === 0 ? (
-                <p className="page-muted">
-                  Écris ta propre solution et appuie sur « Vérifier ma réponse » : Fahem
-                  la corrige ligne par ligne.
-                </p>
-              ) : (
-                <ul className="prog-checks">
-                  {data.recent_checks.map((r) => {
-                    const v = VERDICT_LABELS[r.verdict];
-                    return (
-                      <li key={r.session_id}>
-                        <button
-                          type="button"
-                          className="prog-check"
-                          onClick={() => openDiscussion(r.session_id)}
-                        >
-                          <span className="prog-check-title">{r.title}</span>
-                          <span className="prog-check-meta">
-                            Chapitre {chapterNumber(r.chapitre)}
-                            {r.checks > 1 ? ` · ${r.checks} essais` : ""}
-                          </span>
-                          {v ? (
-                            <Badge tone={v.tone}>
-                              {v.icon} {v.label}
-                            </Badge>
-                          ) : (
-                            <Badge tone="neutral">Vérifié</Badge>
-                          )}
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </m.section>
-
-            <m.section
-              className="prog-card surface"
-              variants={rise}
-              aria-labelledby="mistakes-title"
-            >
-              <h2 id="mistakes-title" className="prog-card-title">
-                Mes erreurs fréquentes
-              </h2>
-              {data.mistakes.length === 0 ? (
-                <p className="page-muted">
-                  Aucune erreur de notation relevée dans tes solutions. Continue !
-                </p>
-              ) : (
-                <ul className="prog-mistakes">
-                  {data.mistakes.map((mk) => {
-                    const info = MISTAKES[mk.kind];
-                    return (
-                      <li key={mk.kind} className="prog-mistake">
-                        <span className="prog-mistake-head">
-                          <span className="prog-mistake-label">
-                            {info?.label ?? mk.kind}
-                          </span>
-                          <span className="prog-mistake-count">×{mk.count}</span>
-                        </span>
-                        {info && <span className="prog-mistake-tip">{info.tip}</span>}
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </m.section>
+            <Checks checks={data.recent_checks} onOpen={openDiscussion} />
+            <Mistakes
+              mistakes={data.mistakes}
+              checked={data.recent_checks.length > 0}
+            />
           </div>
         </m.div>
       )}
     </main>
+  );
+}
+
+const isFinished = (c) => c.total > 0 && c.done === c.total;
+
+/**
+ * One line per chapter, one chapter open at a time, the finished ones folded:
+ * the section stays about a screen tall however many exercises there are.
+ * Grouped by year only for an account that sees several (an admin).
+ */
+function Chapters({ data, onOpen }) {
+  const { chapters } = data;
+  const [openId, setOpenId] = useState(() => pickNext(data)?.chapter.id ?? null);
+  const current = chapters.filter((c) => !isFinished(c));
+  const finished = chapters.filter(isFinished);
+  const [showFinished, setShowFinished] = useState(current.length === 0);
+
+  const years = NIVEAUX.map((n) => ({
+    ...n,
+    chapters: current.filter((c) => niveauOfChapter(c.id) === n.id),
+  })).filter((y) => y.chapters.length > 0);
+  const other = current.filter(
+    (c) => !NIVEAUX.some((n) => n.id === niveauOfChapter(c.id))
+  );
+  if (other.length > 0) years.push({ id: "other", label: "Autres", chapters: other });
+  const manyYears = new Set(chapters.map((c) => niveauOfChapter(c.id))).size > 1;
+
+  const row = (c, withYear = false) => (
+    <ChapterRow
+      key={c.id}
+      chapter={c}
+      year={
+        withYear ? NIVEAUX.find((n) => n.id === niveauOfChapter(c.id))?.label : null
+      }
+      open={openId === c.id}
+      onToggle={() => setOpenId((id) => (id === c.id ? null : c.id))}
+      onOpen={onOpen}
+    />
+  );
+
+  return (
+    <m.section
+      className="prog-chapters"
+      variants={rise}
+      aria-labelledby="chapters-title"
+    >
+      <h2 id="chapters-title" className="prog-section-title">
+        Chapitres
+      </h2>
+      {chapters.length === 0 && (
+        <EmptyState size="sm">Aucun chapitre disponible pour l'instant.</EmptyState>
+      )}
+      {years.map((y) => (
+        <div key={y.id} className="prog-year">
+          {manyYears && <h3 className="prog-year-title">{y.label}</h3>}
+          <ul className="prog-rows surface">{y.chapters.map((c) => row(c))}</ul>
+        </div>
+      ))}
+      {finished.length > 0 && (
+        <div className="prog-year">
+          <button
+            type="button"
+            className="prog-toggle"
+            aria-expanded={showFinished}
+            onClick={() => setShowFinished((v) => !v)}
+          >
+            <span className="prog-trophy" aria-hidden="true">
+              🏆
+              <Burst count={16} spread={80} />
+            </span>
+            {finished.length > 1
+              ? `${finished.length} chapitres terminés`
+              : "1 chapitre terminé"}
+            <span className="prog-chevron" aria-hidden="true" />
+          </button>
+          {showFinished && (
+            <ul className="prog-rows surface">
+              {finished.map((c) => row(c, manyYears))}
+            </ul>
+          )}
+        </div>
+      )}
+    </m.section>
+  );
+}
+
+/** One chapter on one line; open, the next few exercises to do in it. */
+function ChapterRow({ chapter: c, year, open, onToggle, onOpen }) {
+  const panelId = `prog-panel-${c.id}`;
+  const todo = open ? exercisesToDo(c) : [];
+  const begun = c.started - c.done - c.solution_seen;
+  return (
+    <li className="prog-row">
+      <button
+        type="button"
+        className="prog-row-head"
+        aria-expanded={open}
+        aria-controls={panelId}
+        onClick={onToggle}
+      >
+        <span className="prog-row-name">
+          <span className="prog-row-meta">
+            {year && `${year} · `}Chapitre {chapterNumber(c.id)}
+          </span>
+          <span className="prog-row-title">{c.title}</span>
+        </span>
+        {c.total > 0 ? (
+          <>
+            <StackedBar chapter={c} />
+            <span className="prog-score">
+              <b>{c.done}</b> / {c.total}
+              <span className="sr-only"> réussis</span>
+            </span>
+          </>
+        ) : (
+          <span className="prog-row-none">Bientôt</span>
+        )}
+        <span className="prog-chevron" aria-hidden="true" />
+      </button>
+
+      <div id={panelId} className="prog-panel" hidden={!open}>
+        {c.started > 0 && (
+          <p className="prog-legend">
+            <span>
+              <i className="prog-dot is-done" /> {c.done} réussi{c.done > 1 && "s"}
+            </span>
+            {c.solution_seen > 0 && (
+              <span>
+                <i className="prog-dot is-seen" /> {c.solution_seen} avec la solution
+              </span>
+            )}
+            {begun > 0 && (
+              <span>
+                <i className="prog-dot is-started" /> {begun} à terminer
+              </span>
+            )}
+          </p>
+        )}
+        {todo.length > 0 && (
+          <ul className="prog-todo">
+            {todo.map((e) => {
+              const status = EXERCISE_STATUS[e.status];
+              return (
+                <li key={e.id}>
+                  <button
+                    type="button"
+                    className="prog-todo-item"
+                    onClick={() => onOpen(c.id, e)}
+                  >
+                    <span className="prog-todo-num">{e.number}</span>
+                    <span className="prog-todo-title">{exerciseTitle(e.question)}</span>
+                    {status && <Badge tone={status.tone}>{status.label}</Badge>}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        <Link to={`/chapitre/${c.id}`} className="prog-all">
+          {c.total > 1
+            ? `Voir le cours et les ${c.total} exercices`
+            : "Voir le chapitre"}{" "}
+          <span aria-hidden="true">→</span>
+        </Link>
+      </div>
+    </li>
+  );
+}
+
+function Checks({ checks, onOpen }) {
+  const [all, setAll] = useState(false);
+  const shown = all ? checks : checks.slice(0, CHECKS_SHOWN);
+  return (
+    <m.section
+      className="prog-card surface"
+      variants={rise}
+      aria-labelledby="checks-title"
+    >
+      <h2 id="checks-title" className="prog-section-title">
+        Mes solutions vérifiées
+      </h2>
+      {checks.length === 0 ? (
+        <p className="page-muted">
+          Écris ta propre solution et appuie sur « Vérifier ma réponse » : Fahem la
+          corrige ligne par ligne.
+        </p>
+      ) : (
+        <ul className="prog-checks">
+          {shown.map((r) => {
+            const v = VERDICT_LABELS[r.verdict];
+            return (
+              <li key={r.session_id}>
+                <button
+                  type="button"
+                  className="prog-check"
+                  onClick={() => onOpen(r.session_id)}
+                >
+                  <span className="prog-check-title">{r.title}</span>
+                  <span className="prog-check-meta">
+                    Chapitre {chapterNumber(r.chapitre)}
+                    {r.checks > 1 ? ` · ${r.checks} essais` : ""}
+                  </span>
+                  <Badge tone={v?.tone ?? "neutral"}>
+                    {v ? `${v.icon} ${v.label}` : "Vérifié"}
+                  </Badge>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {checks.length > CHECKS_SHOWN && (
+        <button
+          type="button"
+          className="prog-toggle"
+          aria-expanded={all}
+          onClick={() => setAll((v) => !v)}
+        >
+          {all ? "Voir moins" : `Voir les ${checks.length} dernières`}
+          <span className="prog-chevron" aria-hidden="true" />
+        </button>
+      )}
+    </m.section>
+  );
+}
+
+/** What to remember: the notation written, and the one to write instead. */
+function Mistakes({ mistakes, checked }) {
+  return (
+    <m.section
+      className="prog-card surface"
+      variants={rise}
+      aria-labelledby="mistakes-title"
+    >
+      <h2 id="mistakes-title" className="prog-section-title">
+        À retenir
+      </h2>
+      {mistakes.length === 0 ? (
+        <p className="page-muted">
+          {checked
+            ? "Aucune erreur de notation relevée dans tes solutions. Continue !"
+            : "Tes erreurs de notation les plus fréquentes apparaîtront ici."}
+        </p>
+      ) : (
+        <ul className="prog-mistakes">
+          {mistakes.map((mk) => {
+            const info = MISTAKES[mk.kind];
+            return (
+              <li key={mk.kind} className="prog-mistake">
+                <span className="prog-mistake-head">
+                  {info?.label ?? mk.kind}
+                  <span className="prog-mistake-count">{mk.count} fois</span>
+                </span>
+                {info?.wrong && (
+                  <span className="prog-fix">
+                    <span className="sr-only">Au lieu de </span>
+                    <del>{info.wrong}</del>
+                    <span className="sr-only"> écris </span>
+                    <ins>{info.right}</ins>
+                  </span>
+                )}
+                {info && <span className="prog-mistake-tip">{info.tip}</span>}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </m.section>
   );
 }
 
@@ -260,7 +400,14 @@ const MOODS = [
     sub: "Tu as déjà fait une belle partie du programme.",
   },
   {
-    upTo: 0.99,
+    upTo: 0.8,
+    emoji: "💪",
+    title: "Plus de la moitié !",
+    sub: "Le plus gros est derrière toi.",
+  },
+  {
+    // Anything short of all of them: 137 / 138 is not "Champion" yet.
+    upTo: 1 - Number.EPSILON,
     emoji: "🔥",
     title: "Plus que quelques-uns !",
     sub: "La ligne d'arrivée est en vue.",
@@ -273,8 +420,10 @@ const MOODS = [
   },
 ];
 
-/** All chapters at once: a ring for the exercises solved alone, and a word of encouragement. */
-function Summary({ chapters }) {
+/** The next exercise, as the page's one main action, beside the overall count. */
+function Hero({ data, onOpen }) {
+  const { chapters } = data;
+  const next = pickNext(data);
   const total = chapters.reduce((n, c) => n + c.total, 0);
   const done = chapters.reduce((n, c) => n + c.done, 0);
   const seen = chapters.reduce((n, c) => n + c.solution_seen, 0);
@@ -283,65 +432,69 @@ function Summary({ chapters }) {
   const r = 44;
   const circumference = 2 * Math.PI * r;
   return (
-    <m.section className="prog-hero surface" variants={rise} aria-label="Résumé">
-      <div
-        className="prog-ring"
-        role="img"
-        aria-label={`${done} exercices réussis sur ${total}`}
-      >
-        <svg viewBox="0 0 100 100">
-          <defs>
-            <linearGradient id="prog-ring-grad" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stopColor="#22c55e" />
-              <stop offset="100%" stopColor="#6b26d9" />
-            </linearGradient>
-          </defs>
-          <circle className="prog-ring-track" cx="50" cy="50" r={r} />
-          <m.circle
-            className="prog-ring-fill"
-            cx="50"
-            cy="50"
-            r={r}
-            strokeDasharray={circumference}
-            initial={{ strokeDashoffset: circumference }}
-            animate={{ strokeDashoffset: circumference * (1 - ratio) }}
-            transition={{ ...SPRING_ENTER, visualDuration: 1.1, delay: 0.3 }}
-          />
-        </svg>
-        <span className="prog-ring-text">
-          <CountUp className="prog-ring-num" value={done} />
-          <span className="prog-ring-total">/ {total}</span>
-        </span>
-      </div>
+    <m.section
+      className="prog-hero prog-wide surface"
+      variants={rise}
+      aria-label="Résumé"
+    >
       <div className="prog-hero-text">
-        <p className="prog-hero-title">
-          <m.span
-            className="prog-hero-emoji"
-            aria-hidden="true"
-            initial={{ scale: 0, rotate: -40 }}
-            animate={{ scale: 1, rotate: 0 }}
-            transition={{
-              type: "spring",
-              visualDuration: 0.5,
-              bounce: 0.5,
-              delay: 0.5,
-            }}
-          >
-            {mood.emoji}
-          </m.span>
-          {mood.title}
-        </p>
-        <p className="prog-hero-sub">{mood.sub}</p>
-        <p className="prog-hero-stats">
-          <span className="prog-stat is-done">
-            <b>{done}</b> réussis seul
+        {next ? (
+          <>
+            <p className="prog-hero-mood">
+              <span aria-hidden="true">{mood.emoji}</span> {mood.title}
+            </p>
+            <h2 className="prog-hero-title">{exerciseTitle(next.exercise.question)}</h2>
+            <p className="prog-hero-sub">
+              {next.exercise.status ? "À terminer" : "Prochain exercice"} · Chapitre{" "}
+              {chapterNumber(next.chapter.id)}, {next.chapter.title}
+            </p>
+            <button
+              type="button"
+              className="guided-btn is-primary prog-hero-cta"
+              onClick={() => onOpen(next.chapter.id, next.exercise)}
+            >
+              {next.exercise.session_id ? "Reprendre" : "Commencer"}
+              <span className="guided-arrow" aria-hidden="true">
+                →
+              </span>
+            </button>
+          </>
+        ) : (
+          <>
+            <h2 className="prog-hero-title">
+              <span aria-hidden="true">{mood.emoji}</span> {mood.title}
+            </h2>
+            <p className="prog-hero-sub">{mood.sub}</p>
+          </>
+        )}
+      </div>
+      <div className="prog-overall">
+        <div
+          className="prog-ring"
+          role="img"
+          aria-label={`${done} exercices réussis sur ${total}`}
+        >
+          <svg viewBox="0 0 100 100">
+            <circle className="prog-ring-track" cx="50" cy="50" r={r} />
+            <m.circle
+              className="prog-ring-fill"
+              cx="50"
+              cy="50"
+              r={r}
+              strokeDasharray={circumference}
+              initial={{ strokeDashoffset: circumference }}
+              animate={{ strokeDashoffset: circumference * (1 - ratio) }}
+              transition={{ ...SPRING_ENTER, visualDuration: 1.1, delay: 0.3 }}
+            />
+          </svg>
+          <span className="prog-ring-text">
+            <CountUp className="prog-ring-num" value={done} />
+            <span className="prog-ring-total">/ {total}</span>
           </span>
-          <span className="prog-stat is-seen">
-            <b>{seen}</b> avec la solution
-          </span>
-          <span className="prog-stat">
-            <b>{total}</b> exercices au programme
-          </span>
+        </div>
+        <p className="prog-overall-text">
+          <b>{done}</b> {done > 1 ? "réussis" : "réussi"} sans aide
+          {seen > 0 && <span>{seen} avec la solution</span>}
         </p>
       </div>
     </m.section>
@@ -357,7 +510,7 @@ function StackedBar({ chapter }) {
     ["is-started", chapter.started - chapter.done - chapter.solution_seen],
   ];
   return (
-    <div
+    <span
       className="prog-bar"
       role="img"
       aria-label={`${chapter.done} réussis, ${chapter.solution_seen} avec la solution vue, ${
@@ -377,6 +530,6 @@ function StackedBar({ chapter }) {
           />
         ) : null
       )}
-    </div>
+    </span>
   );
 }
