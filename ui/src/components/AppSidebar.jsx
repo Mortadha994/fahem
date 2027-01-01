@@ -93,9 +93,15 @@ export default function AppSidebar({ onNavigate }) {
 
       <nav className="appnav-nav" aria-label="Sections">
         <ul className="appnav-list">
-          {/* `end`, so "Chapitres" is only current on / and not on every
-              route beneath it. */}
-          <li>{item("/", "chapters", "Chapitres", { end: true })}</li>
+          {/* `end`, so "Accueil" is only current on / and not on every route
+              beneath it. */}
+          <li>{item("/", "home", "Accueil", { end: true })}</li>
+          {/* A chapter's own page (/chapitre/:id) is part of this section. */}
+          <li>
+            {item("/chapitres", "chapters", "Chapitres", {
+              className: `appnav-link${pathname.startsWith("/chapitre") ? " appnav-link-on" : ""}`,
+            })}
+          </li>
           <li>
             {item("/chat", "chat", "Poser une question")}
             {modes.length > 0 && (

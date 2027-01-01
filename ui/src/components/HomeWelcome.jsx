@@ -2,7 +2,6 @@ import { useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import * as m from "motion/react-m";
 import { PRESS, SPRING_ENTER, SPRING_HOVER, rise, stagger } from "../lib/motion.js";
-import { CHAPITRE } from "../config.js";
 import { useAuth } from "../lib/authContext.js";
 import { useChatSessions } from "../lib/chatSessionsContext.js";
 import { solvedByDay, solvedTimestamps, weeklySolved } from "../lib/progress.js";
@@ -122,11 +121,8 @@ export default function HomeWelcome() {
               Nouvelle question
             </m.button>
           ) : (
-            <Link
-              to={`/chapitre/${CHAPITRE}`}
-              className="btn btn-md btn-secondary hero-secondary"
-            >
-              Ouvrir le chapitre {CHAPITRE}
+            <Link to="/chapitres" className="btn btn-md btn-secondary hero-secondary">
+              Voir les chapitres
             </Link>
           )}
         </m.div>

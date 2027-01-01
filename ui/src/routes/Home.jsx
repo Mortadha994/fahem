@@ -1,125 +1,44 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import * as m from "motion/react-m";
 import { rise, stagger } from "../lib/motion.js";
-import { useNavigate } from "react-router-dom";
-import { fetchChapters, fetchExercises, UnauthorizedError } from "../lib/chapters.js";
-import { fetchProgress } from "../lib/progressApi.js";
+import { UnauthorizedError } from "../lib/chapters.js";
+import {
+  EXERCISE_STATUS,
+  exercisesToDo,
+  fetchProgress,
+  pickNext,
+} from "../lib/progressApi.js";
+import { exerciseTitle } from "../lib/exercises.js";
+import { chapterNumber } from "../lib/chapterNumber.js";
 import { useAuth } from "../lib/authContext.js";
-import { profileLabel } from "../lib/profile.js";
-import EmptyState from "../components/ui/EmptyState.jsx";
 import { useChatSessions } from "../lib/chatSessionsContext.js";
-import { isStarted, startedExerciseTexts } from "../lib/exercises.js";
-import Alert from "../components/ui/Alert.jsx";
-import ChapterCard, { ChapterCardSkeleton } from "../components/ChapterCard.jsx";
+import Badge from "../components/ui/Badge.jsx";
+import Skeleton from "../components/ui/Skeleton.jsx";
 import HomeWelcome from "../components/HomeWelcome.jsx";
+import NavIcon from "../components/NavIcon.jsx";
 import RecentSessions from "../components/RecentSessions.jsx";
 import StreakCard from "../components/StreakCard.jsx";
 import WeeklyGoalCard from "../components/WeeklyGoalCard.jsx";
 
+const NEXT_SHOWN = 3;
+
 /**
- * Where a student lands after signing in.
+ * Accueil (/): where a student lands after signing in.
  *
- * The backend already scopes the list to the student's year (their profile
- * niveau), so this renders whatever it returns, including the chapters of
- * that year that are not ready yet. Filtering the coming_soon ones out
- * client-side would undo the point of listing them: a short list reads as
- * "this is all there is" rather than "more is coming". When the year has no
- * chapters at all (its corpus is not in yet), an honest empty state says so
- * rather than showing a bare grid.
+ * It answers "what now?": resume the last discussion, one of three ways to
+ * start, the next exercises of the chapter they are in, their recent
+ * discussions. The full chapter list is its own page (ChaptersPage.jsx).
  *
- * Layout: a main column (welcome, chapters, recent discussions) and a
- * supporting column (streak, weekly goal) that moves under the main one when
- * the space beside the sidebar gets narrow. Every number on the screen is
- * derived from the API or this browser's own history; none is decorative.
+ * Layout: a main column and a supporting one (streak, weekly goal) that moves
+ * under it when the space beside the sidebar gets narrow. Every number is
+ * derived from the API or the student's own history; none is decorative.
  */
 export default function Home() {
-  const { user, onUnauthorized } = useAuth();
-  const { sessions } = useChatSessions();
-  const navigate = useNavigate();
-  const klass = profileLabel(user);
-  const [chapters, setChapters] = useState(null);
-  const [failed, setFailed] = useState(false);
-  // chapter id -> exercise énoncés, for the available chapters only.
-  const [exercises, setExercises] = useState({});
-  // chapter id -> { done, started, total } from the server (app/routes/progress.py);
-  // the browser-side count below stands in until it arrives.
-  const [serverProgress, setServerProgress] = useState(null);
-  useEffect(() => {
-    let cancelled = false;
-    fetchProgress()
-      .then((p) => {
-        if (cancelled) return;
-        setServerProgress(
-          Object.fromEntries(
-            p.chapters.map((c) => [
-              c.id,
-              { done: c.done, started: c.started, total: c.total },
-            ])
-          )
-        );
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [sessions.length]);
-
-  useEffect(() => {
-    let cancelled = false;
-    fetchChapters()
-      .then((list) => {
-        if (cancelled) return;
-        setChapters(list);
-        // The progress line is extra: one failed exercise list simply leaves
-        // that card without it, rather than failing the screen.
-        const active = list.filter((c) => c.status === "active");
-        Promise.allSettled(active.map((c) => fetchExercises(c.id))).then((results) => {
-          if (cancelled) return;
-          const next = {};
-          results.forEach((r, i) => {
-            if (r.status === "fulfilled")
-              next[active[i].id] = r.value.map((e) => e.question);
-            else if (r.reason instanceof UnauthorizedError) onUnauthorized();
-          });
-          setExercises(next);
-        });
-      })
-      .catch((err) => {
-        if (cancelled) return;
-        // A dead session is not a failed request: it sends the student to the
-        // sign-in screen, the same way an expired session mid-chat does.
-        if (err instanceof UnauthorizedError) onUnauthorized();
-        else setFailed(true);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [onUnauthorized]);
-
-  // "Started" = sent to the chat from this browser, the same test the chapter
-  // page's "déjà commencé" marker uses. Recomputed when the sessions change,
-  // so an exercise sent a moment ago counts on the way back here.
-  const started = useMemo(() => {
-    const texts = startedExerciseTexts(sessions);
-    const counts = {};
-    for (const [id, list] of Object.entries(exercises)) {
-      counts[id] = {
-        done: list.filter((q) => isStarted(q, texts)).length,
-        total: list.length,
-      };
-    }
-    return counts;
-  }, [exercises, sessions]);
-
-  const availableCount = (chapters ?? []).filter((c) => c.status === "active").length;
-
   return (
     // Two elements on purpose. .page is the scroll container, so it has a
-    // fixed height. The layout grid used to be that same element, and a grid
-    // with a fixed height shrinks its rows to fit: the welcome card - a
-    // clipping box, whose automatic minimum height is 0 - lost its bottom and
-    // the chapters were laid over its buttons. The grid now lives inside,
-    // with no height of its own, so every row is as tall as its content.
+    // fixed height; a grid with a fixed height shrinks its rows to fit, which
+    // once cut the welcome card short. The grid lives inside instead.
     <main className="page page-home">
       <div className="home">
         {/* Sections rise in one after another (lib/motion.js). */}
@@ -130,96 +49,14 @@ export default function Home() {
           animate="show"
         >
           <HomeWelcome />
-
-          <m.section
-            className="home-section"
-            aria-labelledby="chapters-title"
-            variants={rise}
-          >
-            <header className="section-head">
-              <div>
-                <h2 id="chapters-title" className="section-title">
-                  Chapitres
-                </h2>
-                <p className="section-lead">
-                  {klass
-                    ? `Le programme de ta classe · ${klass}`
-                    : "Lis le cours et entraîne-toi sur les exercices de la série."}
-                </p>
-              </div>
-              {chapters && chapters.length > 0 && (
-                <p className="section-meta">
-                  {availableCount} sur {chapters.length} disponible
-                  {availableCount > 1 ? "s" : ""}
-                </p>
-              )}
-            </header>
-
-            {failed && (
-              <Alert className="page-alert">
-                Impossible de charger les chapitres. Recharge la page pour réessayer.
-              </Alert>
-            )}
-
-            {chapters === null && !failed && (
-              <p className="sr-only" role="status">
-                Chargement…
-              </p>
-            )}
-
-            {/* Skeletons are a plain list; the real cards get their own
-                staggered list once the data lands, so they animate in when
-                they exist rather than while the placeholders are showing. */}
-            {chapters === null && !failed && (
-              <ul className="chapter-grid">
-                {/* Three placeholders because that is the catalogue today. */}
-                {[0, 1, 2].map((i) => (
-                  <ChapterCardSkeleton key={`skeleton-${i}`} />
-                ))}
-              </ul>
-            )}
-            {/* The student's year with no chapters in the corpus yet: an
-                honest message, not a bare grid. The chat still works, so it
-                is the way forward offered here. */}
-            {chapters && chapters.length === 0 && (
-              <EmptyState
-                title="Les chapitres de ta classe arrivent bientôt"
-                action={{
-                  label: "Poser une question",
-                  onClick: () => navigate("/chat"),
-                }}
-              >
-                {klass
-                  ? `Le programme de ${klass} n'est pas encore en ligne. En attendant, tu peux poser une question ou coller un exercice dans le chat.`
-                  : "En attendant, tu peux poser une question ou coller un exercice dans le chat."}
-              </EmptyState>
-            )}
-            {chapters && chapters.length > 0 && (
-              <m.ul
-                className="chapter-grid"
-                variants={stagger(0.07)}
-                initial="hidden"
-                animate="show"
-              >
-                {chapters.map((c) => (
-                  <ChapterCard
-                    key={c.id}
-                    chapter={c}
-                    progress={serverProgress?.[c.id] ?? started[c.id]}
-                  />
-                ))}
-              </m.ul>
-            )}
-          </m.section>
-
+          <StartActions />
+          <NextExercises />
           <RecentSessions />
         </m.div>
 
-        {/* Progress, derived from this browser's own chat history - see
-            lib/progress.js on why that is temporary. */}
         <m.aside
           className="home-side"
-          aria-label="Ta progression"
+          aria-label="Ton rythme"
           variants={stagger(0.1, 0.15)}
           initial="hidden"
           animate="show"
@@ -229,5 +66,148 @@ export default function Home() {
         </m.aside>
       </div>
     </main>
+  );
+}
+
+/** The ways in, each to a real screen. Mode guidé only when the admin has it on. */
+function StartActions() {
+  const { chatMode } = useChatSessions();
+  const actions = [
+    {
+      to: "/chat",
+      state: chatMode.guided ? { mode: "full" } : undefined,
+      icon: "chat",
+      title: "Poser une question",
+      text: "Colle ton exercice, reçois la solution expliquée.",
+    },
+    chatMode.guided && {
+      to: "/chat",
+      state: { mode: "guided" },
+      icon: "guide",
+      title: "Être guidé",
+      text: "Des indices, étape par étape, avant la solution.",
+    },
+    {
+      to: "/chapitres",
+      icon: "chapters",
+      title: "Choisir un chapitre",
+      text: "Le cours et les exercices de ta classe.",
+    },
+  ].filter(Boolean);
+
+  return (
+    <m.section className="home-section" aria-labelledby="start-title" variants={rise}>
+      <h2 id="start-title" className="section-title">
+        Que veux-tu faire ?
+      </h2>
+      <ul className="start-grid">
+        {actions.map((a) => (
+          <li key={a.title}>
+            <Link
+              to={a.to}
+              state={a.state}
+              className="start-card surface surface-interactive"
+            >
+              <span className="start-icon">
+                <NavIcon name={a.icon} />
+              </span>
+              <span>
+                <span className="start-title">{a.title}</span>
+                <span className="start-text">{a.text}</span>
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </m.section>
+  );
+}
+
+/**
+ * The next few exercises of the chapter the student is in - the same choice
+ * as Ma progression makes. An extra: if it cannot be loaded, or there is
+ * nothing left to do, the section is simply not there.
+ */
+function NextExercises() {
+  const { onUnauthorized } = useAuth();
+  const { setActiveId } = useChatSessions();
+  const navigate = useNavigate();
+  const [state, setState] = useState("loading"); // loading | none | progress
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchProgress()
+      .then((p) => !cancelled && setState(p))
+      .catch((err) => {
+        if (cancelled) return;
+        if (err instanceof UnauthorizedError) onUnauthorized();
+        else setState("none");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [onUnauthorized]);
+
+  if (state === "none") return null;
+  const chapter = state === "loading" ? null : pickNext(state)?.chapter;
+  if (state !== "loading" && !chapter) return null;
+
+  const open = (exercise) => {
+    if (exercise.session_id) {
+      setActiveId(exercise.session_id);
+      navigate("/chat");
+    } else {
+      navigate("/chat", {
+        state: { problem: exercise.question, chapitre: chapter.id },
+      });
+    }
+  };
+
+  return (
+    <m.section className="home-section" aria-labelledby="next-title" variants={rise}>
+      <header className="section-head">
+        <div>
+          <h2 id="next-title" className="section-title">
+            À faire ensuite
+          </h2>
+          {chapter && (
+            <p className="section-lead">
+              Chapitre {chapterNumber(chapter.id)} · {chapter.title} · {chapter.done}{" "}
+              sur {chapter.total} réussi{chapter.done > 1 ? "s" : ""}
+            </p>
+          )}
+        </div>
+      </header>
+      {chapter ? (
+        <div className="next-list surface">
+          <ul className="prog-todo">
+            {exercisesToDo(chapter, NEXT_SHOWN).map((e) => {
+              const status = EXERCISE_STATUS[e.status];
+              return (
+                <li key={e.id}>
+                  <button
+                    type="button"
+                    className="prog-todo-item"
+                    onClick={() => open(e)}
+                  >
+                    <span className="prog-todo-num">{e.number}</span>
+                    <span className="prog-todo-title">{exerciseTitle(e.question)}</span>
+                    {status && <Badge tone={status.tone}>{status.label}</Badge>}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          <Link to="/progression" className="prog-all">
+            Voir ma progression <span aria-hidden="true">→</span>
+          </Link>
+        </div>
+      ) : (
+        <div role="status">
+          <span className="sr-only">Chargement…</span>
+          <Skeleton height="9.5rem" radius="lg" />
+        </div>
+      )}
+    </m.section>
   );
 }
