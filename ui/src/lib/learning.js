@@ -68,15 +68,18 @@ export function discussionMode(messages) {
 }
 
 /** What each mode is called, wherever the chat names it. */
+// `icon` is a NavIcon name; `short` is the label where a phone has no room.
 export const MODES = {
   full: {
-    icon: "📖",
+    icon: "chapters",
     label: "Solution complète",
+    short: "Solution",
     title: "La solution entière, avec le tableau et la trace",
   },
   guided: {
-    icon: "🧭",
+    icon: "guide",
     label: "Mode guidé",
+    short: "Guidé",
     title: "Des indices étape par étape avant la solution",
   },
 };

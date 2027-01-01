@@ -3,11 +3,12 @@ import * as m from "motion/react-m";
 import { useChatSessions } from "../lib/chatSessionsContext.js";
 import { ago } from "../lib/relativeTime.js";
 import { hasQuestion, statusOf } from "../lib/sessionGroups.js";
-import { HOVER_LIFT, PRESS, rise, stagger } from "../lib/motion.js";
+import { rise, stagger } from "../lib/motion.js";
 import { chapterNumber } from "../lib/chapterNumber.js";
+import NavIcon from "./NavIcon.jsx";
 
 /**
- * "Reprends où tu t'es arrêté": the latest discussions as cards, shown in an
+ * "Reprendre": the latest discussions as rows, shown in an
  * empty discussion. With the list out of the sidebar, this is the one-click
  * way back into recent work; the full history is the Historique panel.
  *
@@ -33,12 +34,12 @@ export default function ChatResume() {
   if (recent.length === 0) return null;
 
   return (
-    <section className="chat-resume" aria-labelledby="chat-resume-title">
-      <h2 id="chat-resume-title" className="chat-suggest-title">
-        Reprends où tu t'es arrêté
+    <section className="starter-group" aria-labelledby="chat-resume-title">
+      <h2 id="chat-resume-title" className="starter-title">
+        Reprendre
       </h2>
       <m.ul
-        className="chat-resume-list"
+        className="starter-list"
         variants={stagger(0.06)}
         initial="hidden"
         animate="show"
@@ -46,23 +47,26 @@ export default function ChatResume() {
         {recent.map((s) => {
           const status = statusOf(s);
           return (
-            <m.li key={s.id} variants={rise} whileHover={HOVER_LIFT} whileTap={PRESS}>
+            <m.li key={s.id} variants={rise}>
               <button
                 type="button"
-                className="chat-resume-item"
+                className="starter-item"
                 onClick={() => setActiveId(s.id)}
               >
-                <span className="chat-resume-top">
-                  <span className="chat-resume-chip">Chapitre {chapterNumber(s.chapitre)}</span>
-                  {VERDICT[status] && (
-                    <span className={`chat-resume-verdict is-${status}`}>
-                      {VERDICT[status]}
-                    </span>
-                  )}
+                <span className="starter-icon">
+                  <NavIcon name="chat" />
                 </span>
-                <span className="chat-resume-title">{s.title}</span>
-                <span className="chat-resume-when">
-                  {s.updatedAt ? ago(s.updatedAt) : ""}
+                <span className="starter-text">
+                  <span className="starter-name">{s.title}</span>
+                  <span className="starter-meta">
+                    {[
+                      `Chapitre ${chapterNumber(s.chapitre)}`,
+                      VERDICT[status],
+                      s.updatedAt ? ago(s.updatedAt) : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
                 </span>
               </button>
             </m.li>

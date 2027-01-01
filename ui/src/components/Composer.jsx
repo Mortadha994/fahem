@@ -4,6 +4,7 @@ import * as m from "motion/react-m";
 import { ATTACHMENT_TYPES } from "../lib/api.js";
 import { SPRING_HOVER } from "../lib/motion.js";
 import { MODES } from "../lib/learning.js";
+import NavIcon from "./NavIcon.jsx";
 
 const OTHER_MODE = { full: "guided", guided: "full" };
 
@@ -21,17 +22,14 @@ const OTHER_MODE = { full: "guided", guided: "full" };
  *
  * Modes: `onModeChange` shows the Solution complète / Mode guidé switch
  * (`mode` is the discussion's). Once the discussion has started, its mode is
- * fixed (`modeLocked`): the switch gives way to the mode's name and a button
- * that opens a new discussion in the other one (`onSwitchMode`). And `onCheck` the "Vérifier ma réponse"
+ * fixed (`modeLocked`) and named by the chat's header: the switch gives way to
+ * a button that opens a new discussion in the other one (`onSwitchMode`). `onCheck` adds the "Vérifier ma réponse"
  * button, which sends the box's content to be corrected instead of answered.
  * Either is hidden when the admin turned it off.
  *
  * `followUp` switches the placeholder once the thread has messages.
- * `note` is one quiet sentence beside the clip - the chat puts what Fahem
- * remembers of this discussion there. It used to be a band of its own above
- * the composer, next to a chip repeating the chapter already named in the
- * header and a permanent keyboard legend: three strips of explanation around
- * a box whose placeholder already says what to do. The legend now appears
+ * `note` is one quiet sentence under the card - the chat puts what Fahem
+ * remembers of this discussion there. The keyboard legend takes its place
  * while the box has focus, which is when it is of any use, and never on a
  * phone, where none of those keys exist.
  * `inputRef` lets the chat put the caret in the box.
@@ -79,7 +77,8 @@ export default function Composer({
     // growing while the text keeps coming.
     const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
     el.style.height = `${Math.min(el.scrollHeight, 13.75 * rem)}px`;
-  }, [value]);
+    // followUp and mode change the placeholder, which can wrap on a phone.
+  }, [value, followUp, mode]);
 
   // The server declines anything past its cap; say so here, before sending,
   // instead of letting a long statement come back as a refusal.
@@ -193,7 +192,7 @@ export default function Composer({
                   : "Colle ton énoncé : Fahem te guide étape par étape…"
                 : followUp
                   ? "Pose une question de suivi, ou colle un autre énoncé…"
-                  : "Un exercice, une question, ton programme… ou une photo 📎"
+                  : "Colle un énoncé, pose ta question…"
           }
           aria-label="Ton message"
           aria-describedby={showCount ? "composer-count" : undefined}
@@ -217,141 +216,106 @@ export default function Composer({
             {attachError}
           </p>
         )}
-        {(onModeChange || onCheck) && (
-          <div className="composer-modes">
-            {onModeChange && modeLocked && (
-              <div className={`mode-locked is-${mode}`}>
-                <span className="mode-locked-name" title={MODES[mode].title}>
-                  <span aria-hidden="true">{MODES[mode].icon}</span> {MODES[mode].label}
-                </span>
-                {onSwitchMode && (
-                  <button
-                    type="button"
-                    className="mode-locked-switch"
-                    onClick={() => onSwitchMode(OTHER_MODE[mode])}
-                    disabled={streaming}
-                    title={`Ouvre une nouvelle discussion en ${MODES[OTHER_MODE[mode]].label}`}
-                  >
-                    <span className="mode-locked-icon" aria-hidden="true">
-                      {MODES[OTHER_MODE[mode]].icon}
-                    </span>
-                    <span className="mode-locked-long">
-                      Nouvelle discussion en {MODES[OTHER_MODE[mode]].label}
-                    </span>
-                    <span className="mode-locked-short">
-                      Passer en {OTHER_MODE[mode] === "guided" ? "guidé" : "solution"}
-                    </span>
-                  </button>
-                )}
-              </div>
-            )}
-            {onModeChange && !modeLocked && (
-              <div
-                className={`mode-switch is-${mode}`}
-                role="radiogroup"
-                aria-label="Façon de répondre"
-              >
-                {/* One pill sliding under the two choices (a transform: the
-                    student app has no layout animations). */}
-                <m.span
-                  className="mode-pill"
-                  aria-hidden="true"
-                  initial={false}
-                  animate={{ x: mode === "guided" ? "100%" : "0%" }}
-                  transition={SPRING_HOVER}
-                />
-                {["full", "guided"]
-                  .map((value) => [
-                    value,
-                    MODES[value].icon,
-                    MODES[value].label,
-                    MODES[value].title,
-                  ])
-                  .map(([value, icon, label, title]) => (
-                    <m.button
-                      key={value}
-                      type="button"
-                      role="radio"
-                      aria-checked={mode === value}
-                      className={`mode-option${mode === value ? " is-on" : ""}`}
-                      onClick={() => onModeChange(value)}
-                      disabled={streaming}
-                      title={title}
-                      whileTap={{ scale: 0.95 }}
-                    >
-                      <m.span
-                        className="mode-icon"
-                        aria-hidden="true"
-                        animate={
-                          mode === value
-                            ? { scale: [1, 1.35, 1], rotate: [0, -12, 0] }
-                            : { scale: 1 }
-                        }
-                        transition={{ duration: 0.45 }}
-                      >
-                        {icon}
-                      </m.span>
-                      <span className="mode-label">{label}</span>
-                    </m.button>
-                  ))}
-              </div>
-            )}
-            {onCheck && (
-              <m.button
-                type="button"
-                className="composer-check"
-                onClick={onCheck}
-                disabled={!canSend}
-                title="Colle ton algorithme ou ton programme : Fahem le corrige ligne par ligne"
-                whileHover={canSend ? { y: -2 } : undefined}
-                whileTap={canSend ? { scale: 0.95 } : undefined}
-              >
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M9 11.5 11.5 14 16 9.5M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18z" />
-                </svg>
-                Vérifier ma réponse
-              </m.button>
-            )}
-          </div>
-        )}
+        {/* One toolbar row: what goes in (the file, the way to answer) on the
+            left, what to do with it (check, send) on the right. */}
         <div className="composer-bar">
-          <div className="composer-context">
-            <input
-              ref={fileRef}
-              type="file"
-              accept={ATTACHMENT_TYPES.join(",")}
-              className="sr-only"
-              tabIndex={-1}
-              aria-hidden="true"
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file) onAttach(file);
-                // Reset so choosing the same file again still fires onChange.
-                e.target.value = "";
-              }}
-            />
+          <input
+            ref={fileRef}
+            type="file"
+            accept={ATTACHMENT_TYPES.join(",")}
+            className="sr-only"
+            tabIndex={-1}
+            aria-hidden="true"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) onAttach(file);
+              // Reset so choosing the same file again still fires onChange.
+              e.target.value = "";
+            }}
+          />
+          <button
+            type="button"
+            className="composer-attach"
+            onClick={() => fileRef.current?.click()}
+            disabled={streaming}
+            aria-label="Joindre une photo ou un PDF de l'exercice"
+            title="Joindre une photo ou un PDF"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M20.5 11.5 12.4 19.6a5 5 0 0 1-7.1-7.1l8.5-8.5a3.4 3.4 0 0 1 4.8 4.8l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4l7.8-7.8" />
+            </svg>
+          </button>
+
+          {/* The mode is fixed once the discussion has started, and the header
+              names it; what is left to offer here is the other one. */}
+          {onModeChange && modeLocked && onSwitchMode && (
             <button
               type="button"
-              className="composer-attach"
-              onClick={() => fileRef.current?.click()}
+              className="mode-other"
+              onClick={() => onSwitchMode(OTHER_MODE[mode])}
               disabled={streaming}
-              aria-label="Joindre une photo ou un PDF de l'exercice"
-              title="Joindre une photo ou un PDF"
+              title={`Ouvre une nouvelle discussion en ${MODES[OTHER_MODE[mode]].label}`}
+            >
+              <NavIcon name={MODES[OTHER_MODE[mode]].icon} />
+              <span className="mode-long">
+                Nouvelle discussion en {MODES[OTHER_MODE[mode]].label}
+              </span>
+              <span className="mode-short">
+                Passer en {OTHER_MODE[mode] === "guided" ? "guidé" : "solution"}
+              </span>
+            </button>
+          )}
+          {onModeChange && !modeLocked && (
+            <div
+              className={`mode-switch is-${mode}`}
+              role="radiogroup"
+              aria-label="Façon de répondre"
+            >
+              {/* One pill sliding under the two choices (a transform: the
+                  student app has no layout animations). */}
+              <m.span
+                className="mode-pill"
+                aria-hidden="true"
+                initial={false}
+                animate={{ x: mode === "guided" ? "100%" : "0%" }}
+                transition={SPRING_HOVER}
+              />
+              {["full", "guided"].map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  role="radio"
+                  aria-checked={mode === value}
+                  aria-label={MODES[value].label}
+                  className={`mode-option${mode === value ? " is-on" : ""}`}
+                  onClick={() => onModeChange(value)}
+                  disabled={streaming}
+                  title={MODES[value].title}
+                >
+                  <NavIcon name={MODES[value].icon} />
+                  <span className="mode-long">{MODES[value].label}</span>
+                  <span className="mode-short">{MODES[value].short}</span>
+                </button>
+              ))}
+            </div>
+          )}
+
+          {onCheck && (
+            <button
+              type="button"
+              className="composer-check"
+              onClick={onCheck}
+              disabled={!canSend}
+              aria-label="Vérifier ma réponse"
+              title="Colle ton algorithme ou ton programme : Fahem le corrige ligne par ligne"
             >
               <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M20.5 11.5 12.4 19.6a5 5 0 0 1-7.1-7.1l8.5-8.5a3.4 3.4 0 0 1 4.8 4.8l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4l7.8-7.8" />
+                <path d="M9 11.5 11.5 14 16 9.5M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18z" />
               </svg>
+              <span className="mode-long">Vérifier ma réponse</span>
+              <span className="mode-short">Vérifier</span>
             </button>
-            {/* is-keys marks the one variant that assumes a keyboard, so a
-                touch screen can drop it and keep the note. */}
-            <span className={`composer-hint${keys ? " is-keys" : ""}`}>
-              {dragging
-                ? "Dépose ta photo ou ton PDF ici"
-                : keys
-                  ? "Entrée pour envoyer · Maj+Entrée pour aller à la ligne · Ctrl+V une capture"
-                  : note}
-            </span>
-          </div>
+          )}
           {/* Send and stop swap with a quick scale-fade; the one showing
               presses with a spring. */}
           <AnimatePresence mode="wait" initial={false}>
@@ -392,6 +356,15 @@ export default function Composer({
           </AnimatePresence>
         </div>
       </div>
+      {/* One quiet line under the box. is-keys marks the one variant that
+          assumes a keyboard, so a touch screen can drop it. */}
+      <p className={`composer-hint${keys ? " is-keys" : ""}`}>
+        {dragging
+          ? "Dépose ta photo ou ton PDF ici"
+          : keys
+            ? "Entrée pour envoyer · Maj+Entrée pour aller à la ligne · Ctrl+V une capture"
+            : note}
+      </p>
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import { memo, useState } from "react";
 import * as m from "motion/react-m";
 import Markdown from "./Markdown.jsx";
+import NavIcon from "./NavIcon.jsx";
 import GroundingStrip from "./GroundingStrip.jsx";
 import Alert from "./ui/Alert.jsx";
 import { SPRING_ENTER, pop } from "../lib/motion.js";
@@ -204,15 +205,12 @@ function Message({
                   tone="primary"
                   onClick={() => onPracticeStart(practiceStatement(content), "guided")}
                 >
-                  {/* The emoji is decoration on a labelled button. Left bare
-                      it joins the accessible name, and the button announces
-                      as "compass Me guider pas à pas". */}
-                  <span aria-hidden="true">🧭</span> Me guider pas à pas
+                  <NavIcon name="guide" /> Me guider pas à pas
                 </ActionButton>
               )}
               {onPropose && (
                 <ActionButton onClick={onPropose}>
-                  <span aria-hidden="true">✍️</span> Je propose ma solution
+                  <NavIcon name="pencil" /> Je propose ma solution
                 </ActionButton>
               )}
               {onPracticeStart && discussionMode !== "guided" && (
@@ -230,7 +228,7 @@ function Message({
             <ActionRow fresh={fresh}>
               {onGuided && (
                 <ActionButton tone="primary" onClick={() => onGuided("next_step")}>
-                  <span aria-hidden="true">{guidedStep === 3 ? "🏁" : "💡"}</span>{" "}
+                  <NavIcon name={guidedStep === 3 ? "flag" : "hint"} />{" "}
                   {guidedStep === 3 ? "Dernière étape" : "Indice suivant"}
                   <span className="guided-arrow" aria-hidden="true">
                     →
@@ -239,7 +237,7 @@ function Message({
               )}
               {onPropose && (
                 <ActionButton onClick={onPropose}>
-                  <span aria-hidden="true">✍️</span> Je propose ma solution
+                  <NavIcon name="pencil" /> Je propose ma solution
                 </ActionButton>
               )}
               {onGuided && (
