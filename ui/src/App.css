@@ -2167,45 +2167,63 @@ h3 {
   color: var(--fg-dim);
 }
 
-/* Signed-in identity + logout, pinned under the sidebar's scope label. */
+/* Signed-in identity: the sidebar's last row, and what opens its menu. */
 .account {
   display: flex;
   align-items: center;
-  gap: 0.55rem;
-  padding: 0.65rem 0.85rem;
-  border-top: 1px solid var(--line);
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 3.25rem;
+  padding: var(--space-2);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.account:hover,
+.account[aria-expanded="true"] {
+  background: var(--bg-alt);
+}
+.account > .nav-icon {
+  width: 14px;
+  height: 14px;
+  color: var(--fg-dim);
 }
 .account-avatar {
   flex-shrink: 0;
-  width: 1.85rem;
-  height: 1.85rem;
+  width: 2rem;
+  height: 2rem;
   border-radius: 50%;
   background: var(--accent);
   color: var(--accent-fg);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.8rem;
+  font-size: var(--text-sm);
   font-weight: 700;
 }
 .account-id {
+  flex: 1;
   min-width: 0; /* lets the ellipsis actually apply inside a flex child */
   display: flex;
   flex-direction: column;
-  line-height: 1.25;
+  line-height: var(--leading-tight);
 }
 .account-name,
-.account-mail {
+.account-detail {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .account-name {
-  font-size: 0.8rem;
+  font-size: var(--text-sm);
   font-weight: 600;
 }
-.account-mail {
-  font-size: 0.7rem;
+.account-detail {
+  font-size: var(--text-xs);
   color: var(--fg-dim);
 }
 /* Placement only - the look is .btn-secondary at sm. */
@@ -2274,34 +2292,79 @@ h3 {
    history on /chat, and the account. It replaced the top appbar, which is
    also what removed the second bar the chat used to carry (audit P2-5). */
 
+/* Above the page beside it: folded to a rail, the account menu is wider than
+   the sidebar. */
 .appnav-holder {
+  position: relative;
+  z-index: 20;
   flex-shrink: 0;
   display: flex;
   min-height: 0;
 }
-/* Below 900px this is a full-height drawer, and Déconnexion and the theme
-   toggle are pinned to its bottom edge - inside the gesture bar's strip
+/* Below 900px this is a full-height drawer, and the account row is pinned to
+   its bottom edge - inside the gesture bar's strip
    without the inset. */
 .appnav {
   width: var(--sidebar-w);
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-4);
   padding: var(--space-3) var(--space-3)
-    calc(var(--space-2) + env(safe-area-inset-bottom, 0px));
+    calc(var(--space-3) + env(safe-area-inset-bottom, 0px));
   background: var(--side);
   border-right: 1px solid var(--line);
-  overflow-y: auto;
+}
+.nav-icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.appnav-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
 }
 .appnav-brand {
   min-height: var(--tap);
   display: inline-flex;
   align-items: center;
   padding-inline: var(--space-2);
+  border-radius: var(--radius-md);
   font-weight: 700;
-  font-size: 1.05rem;
-  color: var(--accent);
+  font-size: var(--text-lg);
+  color: var(--fg);
   text-decoration: none;
+}
+.appnav-fold {
+  display: inline-grid;
+  place-items: center;
+  width: var(--tap);
+  height: var(--tap);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--fg-dim);
+  cursor: pointer;
+}
+.appnav-fold:hover {
+  background: var(--bg-alt);
+  color: var(--fg);
+}
+/* The links scroll, not the sidebar: the account row stays in reach on a
+   short window, and its menu is not clipped. */
+.appnav-nav {
+  flex: 1;
+  min-height: 0;
+  /* Room for the focus ring, which the scroll container would cut. */
+  margin: -4px;
+  padding: 4px;
+  overflow-y: auto;
 }
 .appnav-list {
   list-style: none;
@@ -2312,13 +2375,13 @@ h3 {
   gap: var(--space-1);
 }
 .appnav-link {
-  position: relative;
   min-height: var(--tap);
   display: flex;
   align-items: center;
+  gap: var(--space-3);
   padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-md);
-  font-size: var(--text-sm);
+  font-size: 0.875rem;
   font-weight: 500;
   color: var(--fg-dim);
   text-decoration: none;
@@ -2330,120 +2393,159 @@ h3 {
   background: var(--bg-alt);
   color: var(--fg);
 }
-/* Current page: three cues, so none has to carry it alone - a brand-tinted
-   fill, a gradient bar at the edge, and heavier text. No outline: the
-   sidebar should stay quieter than the content beside it. */
+/* Current page: tinted fill, accent icon and heavier text, so no single cue
+   has to carry it alone. */
 .appnav-link-on,
 .appnav-link-on:hover {
-  background: rgb(106 79 224 / 0.12);
+  background: color-mix(in srgb, var(--accent) 12%, var(--side));
   color: var(--fg);
   font-weight: 600;
 }
-.appnav-link-on::before {
-  content: "";
-  position: absolute;
-  inset-block: 25%;
-  left: 0;
-  width: 3px;
-  border-radius: var(--radius-full);
-  background: linear-gradient(180deg, var(--brand-blue), var(--brand-violet));
+.appnav-link-on .nav-icon {
+  color: var(--accent);
+}
+/* The chat's two modes, hung from "Poser une question" by a line under its
+   icon (AppSidebar.jsx). */
+.appnav-sublist {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: var(--space-1) 0 var(--space-1) calc(var(--space-3) + 9px);
+  padding: 0 0 0 var(--space-3);
+  border-left: 1px solid var(--line);
+  list-style: none;
+}
+.appnav-sublink {
+  min-height: 2.25rem;
+  display: flex;
+  align-items: center;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-sm);
+  color: var(--fg-dim);
+  font-size: var(--text-sm);
+  text-decoration: none;
+}
+.appnav-sublink:hover {
+  background: var(--bg-alt);
+  color: var(--fg);
+}
+.appnav-sublink.is-on {
+  color: var(--accent);
+  font-weight: 600;
+}
+.appnav-brand:focus-visible,
+.appnav-fold:focus-visible,
+.appnav-link:focus-visible,
+.appnav-sublink:focus-visible,
+.account:focus-visible,
+.account-menu-item:focus-visible {
+  outline: 2px solid transparent;
+  box-shadow: var(--focus-ring);
+}
+@media (hover: none), (pointer: coarse) {
+  .appnav-sublink {
+    min-height: var(--tap);
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .appnav-link {
     transition: none;
   }
 }
-.appnav-link:focus-visible {
-  outline: 2px solid transparent;
-  box-shadow: var(--focus-ring);
-}
-/* The chat's two modes, under "Poser une question" (AppSidebar.jsx). */
-.appnav-sublist {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin: 2px 0 0;
-  padding: 0 0 0 var(--space-3);
-  list-style: none;
-}
-.appnav-sublink {
-  min-height: 2.25rem;
-  gap: 0.4em;
-}
-.appnav-sublink-on,
-.appnav-sublink-on:hover {
-  color: var(--accent);
-  font-weight: 600;
-  background: var(--bg-alt);
-}
 
 /* Pinned to the bottom: identity is reference, not navigation. */
-.appnav-foot {
-  margin-top: auto;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding-top: var(--space-3);
+.appnav-account {
+  position: relative;
+  padding-top: var(--space-2);
   border-top: 1px solid var(--line);
 }
-.appnav-scope {
-  margin: 0;
-  font-size: var(--text-xs);
-  line-height: var(--leading-normal);
-  color: var(--fg-dim);
-}
-.appnav-logout {
-  width: 100%;
-}
-/* The theme toggle sits under Déconnexion in a stacked column, so left on its
-   own it stretched to the full width of the sidebar - a switch pretending to
-   be a button. It keeps its own size. */
-.appnav-theme {
-  align-self: start;
-}
-/* "Ma classe": the student's niveau and section, and the way to change it. */
-.appnav-profile {
-  width: 100%;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  column-gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
+.account-menu {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  width: calc(var(--sidebar-w) - 2 * var(--space-3));
+  margin-bottom: var(--space-1);
+  padding: var(--space-1);
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
   background: var(--bg);
+  box-shadow: var(--shadow-md);
+}
+.account-menu-mail {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  color: var(--fg-dim);
+  font-size: var(--text-xs);
+  overflow-wrap: anywhere;
+}
+.account-menu-mail span {
+  display: block;
+}
+.account-menu-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--tap);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
   color: var(--fg);
   font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 500;
   text-align: left;
   cursor: pointer;
-  transition: border-color var(--dur-fast) var(--ease);
 }
-.appnav-profile:hover {
-  border-color: var(--accent);
+.account-menu-item:hover {
+  background: var(--bg-alt);
 }
-.appnav-profile:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-.appnav-profile-label {
-  grid-column: 1;
-  font-size: var(--text-xs);
+.account-menu-item .nav-icon {
+  width: 18px;
+  height: 18px;
   color: var(--fg-dim);
 }
-.appnav-profile-value {
-  grid-column: 1;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  font-size: var(--text-sm);
-  font-weight: 600;
+.account-menu-out,
+.account-menu-out .nav-icon {
+  color: var(--err);
 }
-.appnav-profile-edit {
-  grid-column: 2;
-  grid-row: 1 / span 2;
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--accent);
+
+/* Folded to an icon rail. Labels stay in the page for screen readers; each
+   link's title names it on hover. Wide screens only. */
+@media (min-width: 901px) {
+  .appnav.is-rail {
+    width: calc(var(--tap) + 2 * var(--space-3));
+  }
+  .is-rail .appnav-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .is-rail .appnav-top {
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+  .is-rail .brand-mark {
+    margin: 0;
+  }
+  .is-rail .appnav-link {
+    position: relative;
+    justify-content: center;
+    padding: 0;
+  }
+  .is-rail .appnav-sublist,
+  .is-rail .account > .nav-icon {
+    display: none;
+  }
+  .is-rail .account {
+    position: relative;
+    justify-content: center;
+    padding: 0;
+  }
 }
 
 /* The one-time profile question (ProfileSetup.jsx): radio tiles. */
@@ -2542,16 +2644,6 @@ h3 {
     grid-template-columns: minmax(0, 1fr);
   }
 }
-/* Déconnexion takes the row; the theme button sits at its end. */
-.appnav-actions {
-  display: flex;
-  gap: var(--space-2);
-}
-.appnav-actions .appnav-logout {
-  flex: 1;
-  min-width: 0;
-}
-
 /* ---------- theme toggle (ThemeToggle.jsx) ----------
    A 44px square with a sun and a moon drawn on top of each other; the one
    that is not wanted turns away and fades. Colours come from the bar it sits
@@ -2640,10 +2732,19 @@ h3 {
     inset: 0 auto 0 0;
     z-index: 20;
     transform: translateX(-100%);
-    transition: transform 0.18s ease;
+    /* Closed, it is out of the tab order too. */
+    visibility: hidden;
+    transition:
+      transform 0.18s ease,
+      visibility 0.18s;
   }
   .shell-nav-open .appnav-holder {
     transform: translateX(0);
+    visibility: visible;
+  }
+  /* The drawer closes by its scrim; folding is for wide screens. */
+  .appnav-fold {
+    display: none;
   }
   .appnav {
     width: min(19rem, 86vw);
