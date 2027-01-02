@@ -2661,9 +2661,17 @@ h3 {
 .page {
   height: 100%;
   overflow-y: auto;
-  padding: var(--space-5) 1.25rem var(--space-7);
-  max-width: var(--content-max);
-  margin: 0 auto;
+  /* The scroller spans the whole area, so its scrollbar sits at the window's
+     edge; the side padding is what centres the column. */
+  padding: var(--space-5)
+    max(1.25rem, calc((100% - var(--page-max, var(--content-max))) / 2)) var(--space-7);
+  /* Contains .sr-only (absolute): otherwise those escape this scroller and
+     give the document a second scrollbar. */
+  position: relative;
+}
+/* As wide as the home screen. */
+.page-progress {
+  --page-max: 76rem;
 }
 .page-head {
   margin-bottom: 1.25rem;
