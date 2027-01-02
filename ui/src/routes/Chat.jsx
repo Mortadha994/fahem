@@ -24,6 +24,7 @@ import {
 } from "../lib/learning.js";
 import { fetchChapters, fetchExercises } from "../lib/chapters.js";
 import { exerciseTitle } from "../lib/exercises.js";
+import { plainTitle } from "../lib/plainText.js";
 import { hasQuestion } from "../lib/sessionGroups.js";
 import ChatResume from "../components/ChatResume.jsx";
 import WorkPanel from "../components/WorkPanel.jsx";
@@ -1100,7 +1101,7 @@ export default function Chat() {
       <header className="chat-head">
         <div className="chat-head-text">
           <h1 className="chat-title">
-            {showWelcome ? "Nouvelle discussion" : active.title}
+            {showWelcome ? "Nouvelle discussion" : plainTitle(active.title)}
           </h1>
           {/* An empty thread names its chapter in the picker below instead. */}
           {!showWelcome && (

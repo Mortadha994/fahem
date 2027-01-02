@@ -460,6 +460,9 @@ h3 {
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: var(--space-5) var(--space-4) var(--space-6);
+  /* Room for the scrollbar on both sides, or the thread sits half a scrollbar
+     to the left of the composer under it. */
+  scrollbar-gutter: stable both-edges;
 }
 /* Everything under the header: the thread over the composer. With no message
    yet it is one scrolling column instead - prompt, composer, ways in - so the

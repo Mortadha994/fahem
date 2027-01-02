@@ -8,6 +8,8 @@ import { API_URL } from "../config.js";
 // Where history used to live: one browser key shared by every account that
 // signed in on that browser - the leak this module replaced. It is deleted,
 // not imported: nothing in it says whose each discussion was.
+import { plainText } from "./plainText.js";
+
 const LEGACY_KEY = "fahem.sessions.v1";
 
 export function clearLegacySessions() {
@@ -49,7 +51,7 @@ export function newSession({ niveau, chapitre }) {
  * heading gets a separator, so "Exercice 3" does not run into its statement.
  */
 export function titleFrom(text) {
-  const clean = text.trim().replace(/\s+/g, " ");
+  const clean = plainText(text).trim().replace(/\s+/g, " ");
   const withSeparator = clean.replace(/^(Exercice\s*\d+)\s+/i, "$1 — ");
   return withSeparator.length > 48
     ? `${withSeparator.slice(0, 48)}…`

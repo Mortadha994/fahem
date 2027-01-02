@@ -3,6 +3,16 @@ import { API_URL } from "../config.js";
 // The student never sees a status code or a raw error body.
 export const GENERIC_ERROR =
   "Une erreur est survenue. Merci de réessayer dans un instant.";
+// The same rule, but a different sentence for each thing that can go wrong: they
+// call for different moves, and a screenshot then says which one it was.
+export const TOO_BIG_ERROR =
+  "Cet exercice est trop long pour être traité en une fois. Envoie-le partie par partie.";
+export const CHAPTER_ERROR =
+  "Le cours de ce chapitre n'est pas disponible pour le moment. Choisis un autre chapitre, ou signale-le à ton professeur.";
+export const CONNECTION_ERROR =
+  "La connexion avec Fahem a été coupée. Attends quelques secondes, puis réessaie.";
+export const MODEL_ERROR =
+  "L'IA n'a pas pu répondre cette fois. Merci de réessayer dans un instant.";
 export const BUSY_ERROR =
   "Le service est très sollicité en ce moment. Merci de réessayer dans une minute.";
 
@@ -84,7 +94,7 @@ export async function streamSolve(
     });
   } catch (err) {
     if (err.name === "AbortError") return;
-    onError?.(GENERIC_ERROR);
+    onError?.(CONNECTION_ERROR);
     return;
   }
 
@@ -164,15 +174,26 @@ export async function streamSolve(
         else if (event === "delta") onDelta?.(payload.t);
         else if (event === "done") onDone?.(payload);
         else if (event === "error") {
-          onError?.(payload.message === "busy" ? BUSY_ERROR : GENERIC_ERROR);
+          onError?.(streamError(payload));
           return;
         }
       }
     }
   } catch (err) {
     // An abort mid-stream is the stop button, not a failure.
-    if (err.name !== "AbortError") onError?.(GENERIC_ERROR);
+    if (err.name !== "AbortError") onError?.(CONNECTION_ERROR);
   }
+}
+
+/**
+ * An `error` frame as a sentence. `status` is the model's own HTTP status, or
+ * 422 when the chapter's course could not be read (app/main.py solve_stream).
+ */
+function streamError({ message, status }) {
+  if (message === "busy") return BUSY_ERROR;
+  if (status === 413) return TOO_BIG_ERROR;
+  if (status === 422) return CHAPTER_ERROR;
+  return MODEL_ERROR;
 }
 
 /**
