@@ -3,6 +3,15 @@
  * needed. Decorative - each sits beside its text label - so all aria-hidden.
  */
 const PATHS = {
+  home: (
+    <path d="M4 11 12 4.500 20 11v7a1.500 1.500 0 0 1-1.500 1.500h-13A1.500 1.500 0 0 1 4 18v-7ZM9.500 19.500v-5h5v5" />
+  ),
+  guide: (
+    <>
+      <circle cx="12" cy="12" r="8" />
+      <path d="m15 9-1.700 4.300L9 15l1.700-4.300L15 9Z" />
+    </>
+  ),
   chapters: (
     <path d="M12 6.5C10.5 5 8 4.5 4 4.5v13c4 0 6.500.5 8 2 1.500-1.500 4-2 8-2v-13c-4 0-6.500.5-8 2Zm0 0v13" />
   ),

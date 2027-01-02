@@ -209,7 +209,7 @@ function ChapterView({ id }) {
           more height on a laptop screen. */}
       <header className="page-head chapter-head">
         <div className="chapter-head-row">
-          <Link to="/" className="page-back">
+          <Link to="/chapitres" className="page-back">
             ← Chapitres
           </Link>
           <span className="chapter-head-id">Chapitre {chapterNumber(id)}</span>

@@ -2771,7 +2771,7 @@ h3 {
   position: relative;
 }
 /* As wide as the home screen. */
-.page-progress {
+.page-wide {
   --page-max: 76rem;
 }
 .page-head {
@@ -3007,7 +3007,7 @@ h3 {
 
      .page.page-home        scroll container - fixed height, scrolls
        .home                layout grid - no height of its own
-         .home-main         welcome, chapters, recent discussions
+         .home-main         welcome, ways to start, next exercises, recent
          .home-side         streak, weekly goal
 
    The scroll container and the grid are separate elements on purpose: a grid
@@ -3134,7 +3134,8 @@ h3 {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--section-gap);
+  /* The fallback is for Chapitres, which is outside .page-home. */
+  gap: var(--section-gap, var(--space-5));
 }
 .section-head {
   display: flex;
@@ -3161,6 +3162,60 @@ h3 {
   font-weight: 600;
   color: var(--fg-dim);
   font-variant-numeric: tabular-nums;
+}
+
+/* --- ways to start, and the next exercises (routes/Home.jsx) --------------------- */
+
+.start-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.start-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  height: 100%;
+  color: var(--fg);
+  text-decoration: none;
+}
+.start-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--accent) 12%, var(--bg));
+  color: var(--accent);
+}
+.start-title,
+.start-text {
+  display: block;
+}
+.start-title {
+  font-weight: 600;
+}
+.start-text {
+  margin-top: 2px;
+  color: var(--fg-dim);
+  font-size: var(--text-sm);
+}
+/* Stacked on a phone, each is one short row. */
+@container home (max-width: 36rem) {
+  .start-card {
+    flex-direction: row;
+    align-items: center;
+  }
+}
+.next-list {
+  padding: var(--space-2);
+}
+.next-list .prog-todo {
+  margin: 0;
 }
 
 /* --- welcome (hero) ------------------------------------------------------------ */

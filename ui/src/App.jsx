@@ -3,6 +3,7 @@ import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router-
 import AppLayout from "./components/AppLayout.jsx";
 import SignInScreen from "./components/SignInScreen.jsx";
 import Home from "./routes/Home.jsx";
+import ChaptersPage from "./routes/ChaptersPage.jsx";
 import ChapterPage from "./routes/ChapterPage.jsx";
 import ProgressPage from "./routes/ProgressPage.jsx";
 /* The console is a separate chunk, fetched when an admin opens /admin: a
@@ -312,10 +313,11 @@ export default function App() {
     <AuthContext.Provider value={auth}>
       <Routes>
         <Route element={<AppLayout />}>
-          {/* Sign-in lands here, not in the chat: the chapters are the
-              starting point, and the freeform chat is one option from the
-              header rather than the only thing the app does. */}
+          {/* Sign-in lands here, not in the chat: the home screen offers what
+              to do next, and the freeform chat is one option on it rather than
+              the only thing the app does. */}
           <Route path="/" element={<Home />} />
+          <Route path="/chapitres" element={<ChaptersPage />} />
           <Route path="/chapitre/:id" element={<ChapterPage />} />
           <Route path="/chat" element={<Chat />} />
           <Route path="/progression" element={<ProgressPage />} />
