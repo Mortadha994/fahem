@@ -1,6 +1,8 @@
 import { memo, useState } from "react";
 import * as m from "motion/react-m";
 import Markdown from "./Markdown.jsx";
+import SolutionCard from "./SolutionCard.jsx";
+import NavIcon from "./NavIcon.jsx";
 import GroundingStrip from "./GroundingStrip.jsx";
 import Alert from "./ui/Alert.jsx";
 import { SPRING_ENTER, pop } from "../lib/motion.js";
@@ -60,6 +62,8 @@ function Message({
   discussionMode = null,
   fresh = false,
   live = false,
+  // The full solution in this answer, taken to the workspace (lib/solution.js).
+  solution = null,
 }) {
   if (message.role === "user") {
     return (
@@ -157,7 +161,12 @@ function Message({
                 fresh={fresh}
               />
             ) : (
-              <Markdown>{content}</Markdown>
+              <Answer
+                id={message.id}
+                content={content}
+                solution={solution}
+                streaming={writing}
+              />
             )
           ) : (
             streaming && (
@@ -204,15 +213,12 @@ function Message({
                   tone="primary"
                   onClick={() => onPracticeStart(practiceStatement(content), "guided")}
                 >
-                  {/* The emoji is decoration on a labelled button. Left bare
-                      it joins the accessible name, and the button announces
-                      as "compass Me guider pas à pas". */}
-                  <span aria-hidden="true">🧭</span> Me guider pas à pas
+                  <NavIcon name="guide" /> Me guider pas à pas
                 </ActionButton>
               )}
               {onPropose && (
                 <ActionButton onClick={onPropose}>
-                  <span aria-hidden="true">✍️</span> Je propose ma solution
+                  <NavIcon name="pencil" /> Je propose ma solution
                 </ActionButton>
               )}
               {onPracticeStart && discussionMode !== "guided" && (
@@ -230,7 +236,7 @@ function Message({
             <ActionRow fresh={fresh}>
               {onGuided && (
                 <ActionButton tone="primary" onClick={() => onGuided("next_step")}>
-                  <span aria-hidden="true">{guidedStep === 3 ? "🏁" : "💡"}</span>{" "}
+                  <NavIcon name={guidedStep === 3 ? "flag" : "hint"} />{" "}
                   {guidedStep === 3 ? "Dernière étape" : "Indice suivant"}
                   <span className="guided-arrow" aria-hidden="true">
                     →
@@ -239,7 +245,7 @@ function Message({
               )}
               {onPropose && (
                 <ActionButton onClick={onPropose}>
-                  <span aria-hidden="true">✍️</span> Je propose ma solution
+                  <NavIcon name="pencil" /> Je propose ma solution
                 </ActionButton>
               )}
               {onGuided && (
@@ -344,6 +350,18 @@ function MessageFooter({ status, warnings, pinned, retrieved, tools }) {
         </ul>
       )}
     </footer>
+  );
+}
+
+/** The explanation, with a card where the solution was. */
+function Answer({ id, content, solution, streaming }) {
+  if (!solution) return <Markdown>{content}</Markdown>;
+  return (
+    <>
+      {solution.before && <Markdown>{solution.before}</Markdown>}
+      <SolutionCard id={id} solution={solution} streaming={streaming} />
+      {solution.after && <Markdown>{solution.after}</Markdown>}
+    </>
   );
 }
 

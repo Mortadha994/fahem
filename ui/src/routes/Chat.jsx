@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { AnimatePresence } from "motion/react";
 import * as m from "motion/react-m";
-import { HOVER_LIFT, PRESS, SPRING_HOVER, rise, stagger } from "../lib/motion.js";
+import { PRESS, SPRING_HOVER, rise, stagger } from "../lib/motion.js";
 import Message from "../components/Message.jsx";
 import Composer from "../components/Composer.jsx";
-import EmptyState from "../components/ui/EmptyState.jsx";
+import NavIcon from "../components/NavIcon.jsx";
 import {
   streamSolve,
   extractAttachment,
@@ -26,6 +26,9 @@ import { fetchChapters, fetchExercises } from "../lib/chapters.js";
 import { exerciseTitle } from "../lib/exercises.js";
 import { hasQuestion } from "../lib/sessionGroups.js";
 import ChatResume from "../components/ChatResume.jsx";
+import WorkPanel from "../components/WorkPanel.jsx";
+import { lineKey, splitSolution } from "../lib/solution.js";
+import { SolutionContext } from "../lib/solutionContext.js";
 import HistoryPanel from "../components/HistoryPanel.jsx";
 import { hasRealAlgorithmeSolution } from "../lib/hasRealSolution.js";
 import { useAuth } from "../lib/authContext.js";
@@ -37,6 +40,21 @@ import { chapterNumber, niveauOfChapter } from "../lib/chapterNumber.js";
 // For the shortcut hint only; the handler accepts both Ctrl and Cmd anyway.
 const IS_MAC =
   typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform ?? "");
+
+// The thread and the solution side by side need about this much, sidebar
+// included; below it the solution opens over the thread.
+const WIDE = "(min-width: 1180px)";
+
+// Messages are replaced, never mutated, so each is taken apart once; only the
+// one being written is parsed again as it grows.
+const solutions = new WeakMap();
+function solutionOf(msg) {
+  if (msg.role !== "assistant" || !msg.content || msg.check || msg.practice)
+    return null;
+  if (msg.route === "CHECK") return null;
+  if (!solutions.has(msg)) solutions.set(msg, splitSolution(msg.content));
+  return solutions.get(msg);
+}
 
 /**
  * What Fahem keeps of this discussion, in one sentence, for the line beside
@@ -63,7 +81,7 @@ function memoryNote(messages, quiet) {
  * session list to ChatSessionsProvider. The discussions list itself now lives
  * here again, but as the Historique panel behind the chat header rather than
  * a second sidebar (HistoryPanel.jsx), with recent discussions offered as
- * cards in an empty thread (ChatResume.jsx).
+ * rows in an empty thread (ChatResume.jsx).
  *
  * What stayed here is what belongs to the conversation: the streaming call,
  * the draft, the autoscroll, the live region, and the abort on unmount.
@@ -146,6 +164,7 @@ export default function Chat() {
   const [announcement, setAnnouncement] = useState("");
 
   const listRef = useRef(null);
+  const fileInputRef = useRef(null);
   const pinnedToBottom = useRef(true);
 
   // Abort any stream still running when this screen goes away.
@@ -285,6 +304,8 @@ export default function Chat() {
   // composer is still the way in.
   const [suggestions, setSuggestions] = useState([]);
   const isEmpty = messages.length === 0;
+  // A discussion still being fetched has no messages either, but it is not new.
+  const showWelcome = isEmpty && !activeLoading;
   useEffect(() => {
     if (!isEmpty) return undefined;
     let cancelled = false;
@@ -998,6 +1019,69 @@ export default function Chat() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.key]);
 
+  /* --- The workspace: one answer's solution beside the thread --------------- */
+  const [wide, setWide] = useState(() => window.matchMedia(WIDE).matches);
+  useEffect(() => {
+    const query = window.matchMedia(WIDE);
+    const onChange = () => setWide(query.matches);
+    query.addEventListener("change", onChange);
+    return () => query.removeEventListener("change", onChange);
+  }, []);
+  // The student's own choices; each belongs to the solution it was made on, so
+  // a new solution starts from the default: shown beside, or closed if it
+  // would cover the thread.
+  const [picked, setPicked] = useState(null); // { id, after, open }
+  const [mark, setMark] = useState(null); // { id, key, n }
+  const solved = messages.filter(solutionOf);
+  const latestId = solved.at(-1)?.id;
+  const choice = picked && picked.after === latestId ? picked : null;
+  const shownMessage = solved.find((msg) => msg.id === choice?.id) ?? solved.at(-1);
+  const shownId = shownMessage?.id;
+  const shownSolution = shownMessage ? solutionOf(shownMessage) : null;
+  const workOpen = Boolean(shownSolution) && (choice ? choice.open : wide);
+
+  const openWork = useCallback(
+    (id) => setPicked({ id, after: latestId, open: true }),
+    [latestId]
+  );
+  const closeWork = useCallback(
+    () => setPicked({ id: shownId, after: latestId, open: false }),
+    [shownId, latestId]
+  );
+  const work = useMemo(() => {
+    const lines = new Set(
+      (shownSolution?.tables ?? []).flatMap((t) =>
+        t.rows.flatMap((r) => [lineKey(r.algo), lineKey(r.py)])
+      )
+    );
+    lines.delete("");
+    return {
+      openId: workOpen ? shownId : null,
+      open: openWork,
+      has: (text) => lines.has(lineKey(text)),
+      show: (text) => {
+        openWork(shownId);
+        setMark((prev) => ({ id: shownId, key: lineKey(text), n: (prev?.n ?? 0) + 1 }));
+      },
+    };
+  }, [shownSolution, shownId, workOpen, openWork]);
+
+  /** A question about one line, started from its number in the panel. */
+  const askAboutLine = (line) => {
+    if (!wide) closeWork();
+    fillDraft(`Explique-moi cette ligne : ${line}`);
+  };
+
+  /** Text in the composer, with the caret after it. */
+  function fillDraft(text) {
+    setDraft(text);
+    requestAnimationFrame(() => {
+      const el = composerRef.current;
+      el?.focus();
+      el?.setSelectionRange(el.value.length, el.value.length);
+    });
+  }
+
   // What the sidebar highlights.
   const shownMode = modeFor(active);
   useEffect(() => {
@@ -1010,69 +1094,60 @@ export default function Chat() {
 
   return (
     <main className="chat">
-      {/* The discussion's own bar: what this thread is, and the two ways out
-          of it - the history and a new question. It replaces the discussions
-          list that used to sit in the app sidebar; the sidebar is navigation
-          only again. Its title is the page's <h1>, so a screen reader hears
-          which discussion is open, not a generic "Discussion". */}
+      {/* The discussion's own bar, one line: what this thread is, and the two
+          ways out of it - the history and a new question. Its title is the
+          page's <h1>, so a screen reader hears which discussion is open. */}
       <header className="chat-head">
         <div className="chat-head-text">
           <h1 className="chat-title">
-            {isEmpty ? "Nouvelle discussion" : active.title}
+            {showWelcome ? "Nouvelle discussion" : active.title}
           </h1>
-          <p className="chat-head-meta">
-            <span className="chat-head-chip">
-              Chapitre {chapterNumber(currentChapter)}
-            </span>
-            {features.guided && lockedMode && (
-              <span
-                className={`chat-head-mode is-${lockedMode}`}
-                title={MODES[lockedMode].title}
-              >
-                <span aria-hidden="true">{MODES[lockedMode].icon}</span>{" "}
-                {MODES[lockedMode].label}
+          {/* An empty thread names its chapter in the picker below instead. */}
+          {!showWelcome && (
+            <p className="chat-head-meta">
+              <span title={currentTitle ?? SCOPE_LABEL}>
+                Chapitre {chapterNumber(currentChapter)}
               </span>
-            )}
-            <span className="chat-head-scope">{currentTitle ?? SCOPE_LABEL}</span>
-          </p>
+              {features.guided && lockedMode && (
+                <span title={MODES[lockedMode].title}>{MODES[lockedMode].label}</span>
+              )}
+            </p>
+          )}
         </div>
         <div className="chat-head-actions">
           <m.button
             ref={historyButtonRef}
             type="button"
-            className="btn btn-md btn-secondary chat-history-btn"
+            className="chat-tool"
             aria-haspopup="dialog"
             aria-expanded={historyOpen}
             aria-keyshortcuts="Control+K Meta+K"
+            aria-label={
+              historyCount > 0
+                ? `Historique, ${historyCount} discussion${historyCount > 1 ? "s" : ""}`
+                : "Historique"
+            }
+            title={`Historique (${IS_MAC ? "⌘K" : "Ctrl K"})`}
             onClick={() => setHistoryOpen(true)}
             whileTap={PRESS}
           >
-            <span className="chat-history-icon" aria-hidden="true">
-              ▤
-            </span>
-            <span className="chat-history-label">Historique</span>
-            {historyCount > 0 && (
-              <span
-                className="chat-history-count"
-                aria-label={`${historyCount} discussions`}
-              >
-                {historyCount}
-              </span>
-            )}
-            <kbd className="chat-history-kbd" aria-hidden="true">
-              {IS_MAC ? "⌘K" : "Ctrl K"}
-            </kbd>
+            <NavIcon name="history" />
+            <span className="chat-tool-label">Historique</span>
           </m.button>
-          <m.button
-            type="button"
-            className="btn btn-md chat-new-btn"
-            onClick={newDiscussion}
-            whileTap={PRESS}
-            aria-label="Nouvelle discussion"
-          >
-            <span aria-hidden="true">+</span>
-            <span className="chat-new-label">Nouvelle</span>
-          </m.button>
+          {/* Already on a new one: nothing for the button to do. */}
+          {!showWelcome && (
+            <m.button
+              type="button"
+              className="chat-tool is-new"
+              onClick={newDiscussion}
+              whileTap={PRESS}
+              aria-label="Nouvelle discussion"
+              title="Nouvelle discussion"
+            >
+              <NavIcon name="compose" />
+              <span className="chat-tool-label">Nouvelle</span>
+            </m.button>
+          )}
         </div>
       </header>
 
@@ -1090,258 +1165,335 @@ export default function Chat() {
         {announcement}
       </p>
 
-      <div className="messages-wrap">
-        <div className="messages" ref={listRef} onScroll={onScroll}>
-          {messages.length === 0 ? (
-            /* One column in normal flow: the prompt, the chapter, then a way in.
-             The picker used to be pulled up under the prompt with a negative
-             margin, which laid it over the prompt's second line as soon as
-             the text wrapped. */
-            <m.div
-              className="chat-welcome"
-              variants={stagger(0.08)}
-              initial="hidden"
-              animate="show"
-            >
-              {/* h2, not h1: the page-level h1 above is persistent, and this
+      {/* The composer keeps its place in the tree in both states, so the first
+          message never remounts it (focus and draft survive). In an empty
+          thread the whole body scrolls, with the composer in the middle of it,
+          under the prompt; once there are messages, only they scroll. */}
+      <div className="chat-body">
+        <div className={`chat-col${showWelcome ? " is-empty" : ""}`}>
+          <div className="messages-wrap">
+            <div className="messages" ref={listRef} onScroll={onScroll}>
+              {showWelcome && (
+                <m.div
+                  className="chat-welcome"
+                  variants={stagger(0.06)}
+                  initial="hidden"
+                  animate="show"
+                >
+                  {/* h2, not h1: the page-level h1 above is persistent, and this
                 prompt only exists while the thread is empty. */}
-              <m.div variants={rise}>
-                {/* The three kinds of message the backend routes (app/llm/gatekeeper.py):
-                    an exercise, a question on the course, the student's own
-                    program - said up front so a first-time student knows all
-                    three are welcome. */}
-                <EmptyState titleAs="h2" title="Pose ta question sur le chapitre">
-                  Colle l'énoncé d'un exercice — ou envoie sa photo ou son PDF —, pose
-                  une question sur le cours, ou colle ton propre programme pour le faire
-                  corriger. Fahem répond avec la syntaxe de ton chapitre — et te montre
-                  sur quelles parties du cours il s'appuie.
-                </EmptyState>
-              </m.div>
-
-              {chapterList.length > 1 && (
-                <m.label className="chat-chapter-pick" variants={rise}>
-                  <span>Chapitre</span>
-                  <select
-                    value={currentChapter}
-                    onChange={(e) => chooseChapter(e.target.value)}
+                  <m.span
+                    className="chat-welcome-mark"
+                    aria-hidden="true"
+                    variants={rise}
                   >
-                    {chapterList.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.id} — {c.title}
-                      </option>
-                    ))}
-                  </select>
-                </m.label>
+                    ←
+                  </m.span>
+                  <m.h2 className="chat-welcome-title" variants={rise}>
+                    Salut, on s'y met ?
+                  </m.h2>
+                  {chapterList.length > 1 && (
+                    <m.label className="chat-chapter-pick" variants={rise}>
+                      <NavIcon name="chapters" />
+                      <span className="sr-only">Chapitre</span>
+                      <select
+                        value={currentChapter}
+                        onChange={(e) => chooseChapter(e.target.value)}
+                      >
+                        {chapterList.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            Chapitre {chapterNumber(c.id)} — {c.title}
+                          </option>
+                        ))}
+                      </select>
+                      <NavIcon name="updown" />
+                    </m.label>
+                  )}
+                  {/* The kinds of message the backend routes
+                    (app/llm/gatekeeper.py), as ways in. None of them sends:
+                    each leaves the student in the composer, or in the series. */}
+                  <m.div className="chat-ways" variants={rise}>
+                    <Link
+                      className="chat-way is-violet"
+                      to={`/chapitre/${currentChapter}`}
+                    >
+                      <span className="chat-way-icon">
+                        <NavIcon name="pencil" />
+                      </span>
+                      <span className="chat-way-title">Choisir un exercice</span>
+                      <span className="chat-way-text">
+                        La série du chapitre {chapterNumber(currentChapter)}
+                      </span>
+                    </Link>
+                    <button
+                      type="button"
+                      className="chat-way is-teal"
+                      onClick={() => fileInputRef.current?.click()}
+                    >
+                      <span className="chat-way-icon">
+                        <NavIcon name="camera" />
+                      </span>
+                      <span className="chat-way-title">Photo ou PDF</span>
+                      <span className="chat-way-text">Fahem lit l'énoncé pour toi</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="chat-way is-amber"
+                      onClick={() => fillDraft("Corrige mon programme :\n")}
+                    >
+                      <span className="chat-way-icon">
+                        <NavIcon name="code" />
+                      </span>
+                      <span className="chat-way-title">Corriger mon code</span>
+                      <span className="chat-way-text">Colle ton programme</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="chat-way is-blue"
+                      onClick={() => fillDraft("Explique-moi ")}
+                    >
+                      <span className="chat-way-icon">
+                        <NavIcon name="chat" />
+                      </span>
+                      <span className="chat-way-title">Question de cours</span>
+                      <span className="chat-way-text">Une notion, une règle</span>
+                    </button>
+                  </m.div>
+                </m.div>
               )}
+              {activeLoading && (
+                <p className="chat-loading" role="status">
+                  {loadFailed ? (
+                    <>
+                      Impossible de charger cette discussion.{" "}
+                      <button
+                        type="button"
+                        className="link-btn"
+                        onClick={() => {
+                          setFailedId(null);
+                          ensureLoaded(activeId).catch(() => setFailedId(activeId));
+                        }}
+                      >
+                        Réessayer
+                      </button>
+                    </>
+                  ) : (
+                    "Chargement de la discussion…"
+                  )}
+                </p>
+              )}
+              {messages.length === 0 ? null : (
+                <>
+                  {/* Keyed by discussion with initial={false}: opening a thread shows
+                it as it is, and only messages added while watching animate. */}
+                  <SolutionContext value={work}>
+                    <AnimatePresence initial={false} key={activeId}>
+                      {messages.map((msg) => (
+                        <Message
+                          key={msg.id}
+                          message={msg}
+                          solution={solutionOf(msg)}
+                          // Only the last answer can be streaming: earlier messages
+                          // get a constant, so memo() skips them on every token.
+                          streaming={msg.id === lastMessageId && streaming}
+                          onRetry={
+                            msg.id === lastMessageId &&
+                            msg.role === "assistant" &&
+                            !["streaming", "waiting", "reading"].includes(msg.status) &&
+                            lastUserHasText &&
+                            !streaming
+                              ? retryLast
+                              : undefined
+                          }
+                          onEdit={
+                            msg.id === lastUserMessageId && !streaming && msg.content
+                              ? editLast
+                              : undefined
+                          }
+                          onFeedback={
+                            msg.role === "assistant" ? giveFeedback : undefined
+                          }
+                          // The guided buttons, on the latest answer of an exercise
+                          // still under way.
+                          // (also under a solution checked mid-exercise).
+                          onGuided={
+                            msg.id === lastMessageId &&
+                            activeGuided &&
+                            activeGuided.step < 4 &&
+                            (msg.guided || msg.check) &&
+                            !msg.error &&
+                            !streaming &&
+                            features.guided
+                              ? guidedAction
+                              : undefined
+                          }
+                          guidedStep={
+                            msg.id === lastMessageId ? activeGuided?.step : undefined
+                          }
+                          // "Exercice similaire", under the latest answer about an exercise.
+                          onPractice={
+                            msg.id === lastMessageId &&
+                            features.practice &&
+                            !streaming &&
+                            !msg.error &&
+                            [
+                              "PROBLEM",
+                              "FOLLOW_UP",
+                              "GUIDED",
+                              "CHECK",
+                              "PRACTICE",
+                            ].includes(msg.route)
+                              ? practiceAction
+                              : undefined
+                          }
+                          onPracticeStart={
+                            msg.practice && msg.id === lastMessageId && !streaming
+                              ? startPractice
+                              : undefined
+                          }
+                          guidedAvailable={features.guided}
+                          discussionMode={features.guided ? lockedMode : null}
+                          fresh={msg.id === freshId}
+                          live={msg.id === lastMessageId}
+                          onPropose={
+                            msg.id === lastMessageId &&
+                            ((msg.guided && msg.guided.step < 4) || msg.practice) &&
+                            features.check &&
+                            !streaming
+                              ? proposeSolution
+                              : undefined
+                          }
+                        />
+                      ))}
+                    </AnimatePresence>
+                  </SolutionContext>
+                </>
+              )}
+            </div>
 
-              <m.div variants={rise}>
-                <ChatResume />
-              </m.div>
+            {/* Back to the latest message, once the student has scrolled away
+            from it - most useful while an answer is still streaming below. */}
+            <AnimatePresence>
+              {showJump && messages.length > 0 && (
+                <m.button
+                  type="button"
+                  className="chat-jump"
+                  onClick={jumpToLatest}
+                  aria-label="Aller au dernier message"
+                  initial={{ opacity: 0, y: 12, scale: 0.9 }}
+                  animate={{ opacity: 1, y: 0, scale: 1, transition: SPRING_HOVER }}
+                  exit={{
+                    opacity: 0,
+                    y: 12,
+                    scale: 0.9,
+                    transition: { duration: 0.15 },
+                  }}
+                  whileTap={PRESS}
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M12 5v14M5.5 12.5 12 19l6.5-6.5" />
+                  </svg>
+                  {streaming && (
+                    <span className="chat-jump-label">Réponse en cours</span>
+                  )}
+                </m.button>
+              )}
+            </AnimatePresence>
+          </div>
 
+          <Composer
+            value={draft}
+            onChange={setDraft}
+            onSend={handleSend}
+            onCheck={features.check ? handleCheck : undefined}
+            mode={modeFor(active)}
+            onModeChange={features.guided ? chooseMode : undefined}
+            modeLocked={Boolean(lockedMode)}
+            onSwitchMode={features.guided ? startInMode : undefined}
+            onStop={handleStop}
+            streaming={streaming}
+            disabled={activeLoading}
+            // The gatekeeper's cap: 2000 characters in all, and a note beside a
+            // file shares it with the text read from the file (up to 1800).
+            maxLength={attachment ? 190 : 2000}
+            inputRef={composerRef}
+            fileInputRef={fileInputRef}
+            followUp={!isEmpty}
+            // Session memory, said out loud - but beside the box rather than as a
+            // band of its own above it. The chapter is not repeated here: the
+            // header names it, and "Repartir de zéro" was the header's "Nouvelle"
+            // button under a second name.
+            note={memoryNote(messages, isEmpty || activeLoading)}
+            attachment={attachment}
+            attachError={attachError}
+            onAttach={acceptFile}
+            onRemoveAttachment={() => {
+              setAttachment(null);
+              setAttachError("");
+              composerRef.current?.focus();
+            }}
+          />
+
+          {showWelcome && (
+            <div className="chat-starters">
               {suggestions.length > 0 && (
-                <section className="chat-suggest" aria-labelledby="chat-suggest-title">
-                  <h2 id="chat-suggest-title" className="chat-suggest-title">
-                    Ou commence par un exercice de la série
+                <section className="starter-group" aria-labelledby="chat-suggest-title">
+                  <h2 id="chat-suggest-title" className="starter-title">
+                    Commencer par un exercice
                   </h2>
                   {/* The suggestions arrive after the prompt (they are fetched),
-                    so they run their own stagger when they land. */}
+                  so they run their own stagger when they land. */}
                   <m.ul
-                    className="chat-suggest-list"
-                    variants={stagger(0.07)}
+                    className="starter-list"
+                    variants={stagger(0.06)}
                     initial="hidden"
                     animate="show"
                   >
-                    {suggestions.map((q, i) => (
-                      <m.li
-                        key={q}
-                        variants={rise}
-                        whileHover={HOVER_LIFT}
-                        whileTap={PRESS}
-                      >
-                        {/* Fills the box rather than sending: the student sees
-                          the full énoncé in the composer and can edit it or
-                          add their own attempt first. */}
+                    {suggestions.map((q) => (
+                      <m.li key={q} variants={rise}>
+                        {/* Fills the box rather than sending: the student sees the
+                        full énoncé in the composer and can edit it or add
+                        their own attempt first. */}
                         <button
                           type="button"
-                          className="chat-suggest-item"
+                          className="starter-item"
+                          title={q}
                           onClick={() => {
                             setDraft(q);
                             composerRef.current?.focus();
                           }}
                         >
-                          <span className="chat-suggest-head">
-                            <span className="chat-suggest-index" aria-hidden="true">
-                              {String(i + 1).padStart(2, "0")}
-                            </span>
-                            <span className="chat-suggest-go" aria-hidden="true">
-                              ↵
-                            </span>
+                          <span className="starter-icon">
+                            <NavIcon name="pencil" />
                           </span>
-                          <span className="chat-suggest-name">{exerciseTitle(q)}</span>
-                          <span className="chat-suggest-q">{q}</span>
+                          <span className="starter-text">
+                            <span className="starter-name">{exerciseTitle(q)}</span>
+                          </span>
                         </button>
                       </m.li>
                     ))}
                   </m.ul>
                 </section>
               )}
-            </m.div>
-          ) : null}
-          {activeLoading && (
-            <p className="chat-loading" role="status">
-              {loadFailed ? (
-                <>
-                  Impossible de charger cette discussion.{" "}
-                  <button
-                    type="button"
-                    className="link-btn"
-                    onClick={() => {
-                      setFailedId(null);
-                      ensureLoaded(activeId).catch(() => setFailedId(activeId));
-                    }}
-                  >
-                    Réessayer
-                  </button>
-                </>
-              ) : (
-                "Chargement de la discussion…"
-              )}
-            </p>
-          )}
-          {messages.length === 0 ? null : (
-            <>
-              {/* Keyed by discussion with initial={false}: opening a thread shows
-                it as it is, and only messages added while watching animate. */}
-              <AnimatePresence initial={false} key={activeId}>
-                {messages.map((msg) => (
-                  <Message
-                    key={msg.id}
-                    message={msg}
-                    // Only the last answer can be streaming: earlier messages
-                    // get a constant, so memo() skips them on every token.
-                    streaming={msg.id === lastMessageId && streaming}
-                    onRetry={
-                      msg.id === lastMessageId &&
-                      msg.role === "assistant" &&
-                      !["streaming", "waiting", "reading"].includes(msg.status) &&
-                      lastUserHasText &&
-                      !streaming
-                        ? retryLast
-                        : undefined
-                    }
-                    onEdit={
-                      msg.id === lastUserMessageId && !streaming && msg.content
-                        ? editLast
-                        : undefined
-                    }
-                    onFeedback={msg.role === "assistant" ? giveFeedback : undefined}
-                    // The guided buttons, on the latest answer of an exercise
-                    // still under way.
-                    // (also under a solution checked mid-exercise).
-                    onGuided={
-                      msg.id === lastMessageId &&
-                      activeGuided &&
-                      activeGuided.step < 4 &&
-                      (msg.guided || msg.check) &&
-                      !msg.error &&
-                      !streaming &&
-                      features.guided
-                        ? guidedAction
-                        : undefined
-                    }
-                    guidedStep={
-                      msg.id === lastMessageId ? activeGuided?.step : undefined
-                    }
-                    // "Exercice similaire", under the latest answer about an exercise.
-                    onPractice={
-                      msg.id === lastMessageId &&
-                      features.practice &&
-                      !streaming &&
-                      !msg.error &&
-                      ["PROBLEM", "FOLLOW_UP", "GUIDED", "CHECK", "PRACTICE"].includes(
-                        msg.route
-                      )
-                        ? practiceAction
-                        : undefined
-                    }
-                    onPracticeStart={
-                      msg.practice && msg.id === lastMessageId && !streaming
-                        ? startPractice
-                        : undefined
-                    }
-                    guidedAvailable={features.guided}
-                    discussionMode={features.guided ? lockedMode : null}
-                    fresh={msg.id === freshId}
-                    live={msg.id === lastMessageId}
-                    onPropose={
-                      msg.id === lastMessageId &&
-                      ((msg.guided && msg.guided.step < 4) || msg.practice) &&
-                      features.check &&
-                      !streaming
-                        ? proposeSolution
-                        : undefined
-                    }
-                  />
-                ))}
-              </AnimatePresence>
-            </>
+              <ChatResume />
+            </div>
           )}
         </div>
-
-        {/* Back to the latest message, once the student has scrolled away
-            from it - most useful while an answer is still streaming below. */}
         <AnimatePresence>
-          {showJump && messages.length > 0 && (
-            <m.button
-              type="button"
-              className="chat-jump"
-              onClick={jumpToLatest}
-              aria-label="Aller au dernier message"
-              initial={{ opacity: 0, y: 12, scale: 0.9 }}
-              animate={{ opacity: 1, y: 0, scale: 1, transition: SPRING_HOVER }}
-              exit={{ opacity: 0, y: 12, scale: 0.9, transition: { duration: 0.15 } }}
-              whileTap={PRESS}
-            >
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M12 5v14M5.5 12.5 12 19l6.5-6.5" />
-              </svg>
-              {streaming && <span className="chat-jump-label">Réponse en cours</span>}
-            </m.button>
+          {workOpen && (
+            <WorkPanel
+              // One panel per solution: a tab or a run belongs to its program.
+              key={`${shownId}-${wide}`}
+              solution={shownSolution}
+              streaming={streaming && shownId === lastMessageId}
+              sheet={!wide}
+              mark={mark?.id === shownId ? mark : null}
+              onAsk={askAboutLine}
+              onClose={closeWork}
+            />
           )}
         </AnimatePresence>
       </div>
-
-      <Composer
-        value={draft}
-        onChange={setDraft}
-        onSend={handleSend}
-        onCheck={features.check ? handleCheck : undefined}
-        mode={modeFor(active)}
-        onModeChange={features.guided ? chooseMode : undefined}
-        modeLocked={Boolean(lockedMode)}
-        onSwitchMode={features.guided ? startInMode : undefined}
-        onStop={handleStop}
-        streaming={streaming}
-        disabled={activeLoading}
-        // The gatekeeper's cap: 2000 characters in all, and a note beside a
-        // file shares it with the text read from the file (up to 1800).
-        maxLength={attachment ? 190 : 2000}
-        inputRef={composerRef}
-        followUp={!isEmpty}
-        // Session memory, said out loud - but beside the box rather than as a
-        // band of its own above it. The chapter is not repeated here: the
-        // header names it, and "Repartir de zéro" was the header's "Nouvelle"
-        // button under a second name.
-        note={memoryNote(messages, isEmpty || activeLoading)}
-        attachment={attachment}
-        attachError={attachError}
-        onAttach={acceptFile}
-        onRemoveAttachment={() => {
-          setAttachment(null);
-          setAttachError("");
-          composerRef.current?.focus();
-        }}
-      />
     </main>
   );
 }

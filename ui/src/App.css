@@ -459,30 +459,64 @@ h3 {
   flex: 1;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 1.25rem var(--space-4) var(--space-6);
+  padding: var(--space-5) var(--space-4) var(--space-6);
+}
+/* Everything under the header: the thread over the composer. With no message
+   yet it is one scrolling column instead - prompt, composer, ways in - so the
+   box to type in is the middle of the screen, not its far edge. */
+.chat-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+/* The thread's column. What is inside adapts to its width, not the window's:
+   with the solution open beside it, it is as narrow as a phone. */
+.chat-col {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  container: thread / inline-size;
+}
+.chat-col.is-empty {
+  /* The sr-only file input is positioned; it must scroll with this box. */
+  position: relative;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: clamp(var(--space-4), 6vh, 5rem) 0 var(--space-6);
+}
+.is-empty .messages-wrap,
+.is-empty .messages {
+  flex: none;
+  overflow: visible;
+}
+.is-empty .messages {
+  padding-block: 0 var(--space-5);
 }
 
 /* ---------- chat header (Chat.jsx) ----------
-   One slim bar owned by the discussion: its title and chapter, then
-   Historique and Nouvelle. On a phone the mobile bar sits above it, so it
-   stays a single short row - the labels shrink to their glyphs rather than
-   the bar growing a second line. */
+   One line: the discussion's title, its chapter and mode in plain text beside
+   it, and two quiet tools. No rule under it: the thread has enough edges of
+   its own. */
 .chat-head {
   flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  padding: var(--space-2) var(--space-4);
-  border-bottom: 1px solid var(--line);
-  /* The page's own ground, so the bar and the thread under it are one
-     surface divided by a line, not a white strip on the canvas. */
+  min-height: 3.5rem;
+  padding: var(--space-1) var(--space-3) var(--space-1) var(--space-5);
   background: var(--canvas);
 }
 .chat-head-text {
   min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
 }
 .chat-title {
+  min-width: 0;
   margin: 0;
   overflow: hidden;
   font-size: var(--text-base);
@@ -492,66 +526,53 @@ h3 {
   text-overflow: ellipsis;
 }
 .chat-head-meta {
-  margin: 2px 0 0;
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
-  font-size: var(--text-xs);
+  flex: none;
+  margin: 0;
+  font-size: var(--text-sm);
   color: var(--fg-dim);
 }
-.chat-head-chip {
-  flex: none;
-  padding: 0 var(--space-2);
-  border-radius: var(--radius-full);
-  background: rgb(106 79 224 / 0.12);
-  color: var(--fg);
-  font-weight: 600;
-}
-/* The discussion's mode (Solution complète / Mode guidé), fixed once it starts. */
-.chat-head-mode {
-  flex: none;
-  padding: 0 var(--space-2);
-  border-radius: var(--radius-full);
-  background: var(--bg-alt);
-  box-shadow: inset 0 0 0 1px var(--line);
-  color: var(--fg);
-  font-weight: 600;
-}
-.chat-head-mode.is-guided {
-  color: var(--accent);
-}
-.chat-head-scope {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+.chat-head-meta > * + *::before {
+  content: "·";
+  margin-inline: 0.4em;
 }
 .chat-head-actions {
   flex: none;
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-1);
 }
-.chat-history-btn {
+.chat-tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   gap: var(--space-2);
+  min-width: var(--tap);
+  min-height: var(--tap);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--fg-dim);
+  font: inherit;
   font-size: var(--text-sm);
   font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--ease),
+    color var(--dur-fast) var(--ease);
 }
-.chat-history-icon {
+.chat-tool:hover {
+  background: var(--bg-alt);
+  color: var(--fg);
+}
+.chat-tool.is-new {
   color: var(--accent);
 }
-.chat-history-count {
-  min-width: 1.35rem;
-  padding: 0 var(--space-1);
-  border-radius: var(--radius-full);
-  background: var(--bg-alt);
-  box-shadow: inset 0 0 0 1px var(--line);
-  font-size: var(--text-xs);
-  font-variant-numeric: tabular-nums;
-  text-align: center;
+.chat-tool:focus-visible {
+  outline: 2px solid transparent;
+  box-shadow: var(--focus-ring);
 }
-.history-foot kbd,
-.chat-history-kbd {
+.history-foot kbd {
   padding: 1px var(--space-1);
   border: 1px solid var(--line);
   border-bottom-width: 2px;
@@ -563,45 +584,27 @@ h3 {
   font-weight: 600;
   line-height: 1.4;
 }
-.chat-new-btn {
-  gap: var(--space-1);
-  padding-inline: var(--space-4);
-  border-color: transparent;
-  background: var(--brand-grad);
-  color: #fff;
-  font-size: var(--text-sm);
-  font-weight: 600;
-  box-shadow: 0 10px 22px -14px var(--brand-violet);
-}
-.chat-new-btn:hover {
-  filter: brightness(1.08);
-}
-.chat-new-btn:focus-visible,
-.chat-history-btn:focus-visible {
-  outline: 2px solid transparent;
-  box-shadow: var(--focus-ring);
-}
-/* The shortcut hint means nothing without a keyboard. */
-@media (hover: none), (pointer: coarse) {
-  .chat-history-kbd {
-    display: none;
-  }
-}
+/* Phone: the title over its chapter, and the tools down to their icons (each
+   carries its name in aria-label). */
 @media (max-width: 560px) {
   .chat-head {
-    padding-inline: var(--space-3);
+    padding-inline: var(--space-4) var(--space-1);
   }
-  /* Phone header: title first. The shortcut hint goes whatever the pointer -
-     a narrow window on a laptop has no room for it either. */
-  .chat-history-label,
-  .chat-new-label,
-  .chat-head-scope,
-  .chat-history-kbd {
+  .chat-head-text {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 2px;
+  }
+  .chat-head-meta {
+    font-size: var(--text-xs);
+  }
+  .chat-tool-label {
     display: none;
   }
-  .chat-history-btn,
-  .chat-new-btn {
-    padding-inline: var(--space-3);
+}
+@media (prefers-reduced-motion: reduce) {
+  .chat-tool {
+    transition: none;
   }
 }
 
@@ -847,94 +850,6 @@ h3 {
   }
 }
 
-/* ---------- resume cards in an empty discussion (ChatResume.jsx) ---------- */
-.chat-resume {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-.chat-resume-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
-  gap: var(--space-3);
-}
-.chat-resume-item {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-3) var(--space-4);
-  overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  background:
-    linear-gradient(135deg, rgb(63 111 181 / 0.08), rgb(106 79 224 / 0.06)), var(--bg);
-  font: inherit;
-  color: inherit;
-  text-align: left;
-  cursor: pointer;
-  transition:
-    border-color var(--dur-fast) var(--ease),
-    box-shadow var(--dur-base) var(--ease);
-}
-.chat-resume-item:hover {
-  border-color: var(--brand-violet);
-  box-shadow: 0 14px 28px -20px rgb(40 40 100 / 0.5);
-}
-.chat-resume-item:focus-visible {
-  outline: 2px solid transparent;
-  box-shadow: var(--focus-ring);
-}
-.chat-resume-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-.chat-resume-chip {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--fg-dim);
-}
-.chat-resume-verdict {
-  padding: 0 var(--space-2);
-  border-radius: var(--radius-full);
-  font-size: var(--text-xs);
-  font-weight: 600;
-}
-.chat-resume-verdict.is-clean {
-  background: var(--ok-bg);
-  color: var(--ok);
-}
-.chat-resume-verdict.is-warned {
-  background: var(--warn-bg);
-  color: var(--warn);
-}
-.chat-resume-title {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-  font-size: var(--text-sm);
-  font-weight: 600;
-  line-height: var(--leading-tight);
-}
-.chat-resume-when {
-  margin-top: auto;
-  font-size: var(--text-xs);
-  color: var(--fg-dim);
-}
-@media (prefers-reduced-motion: reduce) {
-  .chat-resume-item {
-    transition: none;
-  }
-}
-
 .brand {
   display: block;
   font-weight: 700;
@@ -949,167 +864,500 @@ h3 {
 }
 
 /* ---------- empty chat ----------
-   One column in normal flow: the EmptyState prompt, the chapter picker, then
-   suggested exercises. Each is spaced by the column's gap, never pulled into
-   its neighbour with a negative margin. The top drop puts the block near the
-   optical centre of an empty thread without pushing the suggestions below
-   the fold on a laptop. */
+   Three parts of .chat-col.is-empty: the prompt, the composer, then ways to
+   start as plain rows. They share the thread's column. */
 .chat-welcome {
-  max-width: 46rem;
-  margin: clamp(var(--space-5), 10vh, var(--space-8)) auto 0;
+  max-width: 48rem;
+  margin: 0 auto;
   display: flex;
   flex-direction: column;
-  align-items: stretch;
-  gap: var(--space-5);
+  align-items: center;
+  text-align: center;
 }
-.chat-welcome .empty-state {
-  padding-block: 0;
+.chat-welcome-title {
+  margin: 0;
+  font-size: clamp(1.5rem, 1.1rem + 1.6vw, 2.1rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: var(--leading-tight);
+  text-wrap: balance;
 }
-/* The chapter picker on an empty thread. It had no rules at all, so it landed
-   as a bare browser <select> stretched across the column - the one raw control
-   left in the app. Centred, and sized to itself. */
+.chat-welcome-mark {
+  display: grid;
+  place-items: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  margin-bottom: var(--space-3);
+  border-radius: 1.25rem;
+  background: var(--brand-grad);
+  color: #fff;
+  font-family: var(--font-mono);
+  font-size: 1.4rem;
+  font-weight: 700;
+  box-shadow: 0 18px 36px -14px var(--brand-violet);
+}
+/* Four ways in, each its own colour so they are told apart at a glance. The
+   colour is never the only cue: icon and words carry it too. */
+.chat-ways {
+  width: 100%;
+  margin-top: var(--space-5);
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--space-3);
+  text-align: left;
+}
+.chat-way {
+  --way: #6b26d9;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-4);
+  border: 1px solid transparent;
+  border-radius: 1.25rem;
+  background: color-mix(in srgb, var(--way) 12%, var(--bg));
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    border-color var(--dur-fast) var(--ease),
+    translate var(--dur-base) var(--ease);
+}
+.chat-way.is-teal {
+  --way: #0f766e;
+}
+.chat-way.is-amber {
+  --way: #b45309;
+}
+.chat-way.is-blue {
+  --way: #2563a8;
+}
+/* The same four on near-black need more of the colour to be seen at all. */
+:root[data-theme="dark"] .chat-way {
+  background: color-mix(in srgb, var(--way) 30%, var(--bg));
+}
+.chat-way:hover {
+  border-color: var(--way);
+  translate: 0 -2px;
+}
+.chat-way:focus-visible {
+  outline: 2px solid transparent;
+  box-shadow: var(--focus-ring);
+}
+.chat-way-icon {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  margin-bottom: var(--space-4);
+  border-radius: 0.8rem;
+  background: var(--way);
+  color: #fff;
+}
+.chat-way-title {
+  font-weight: 600;
+  line-height: var(--leading-tight);
+}
+.chat-way-text {
+  font-size: var(--text-sm);
+  color: color-mix(in srgb, var(--fg) 78%, var(--bg));
+}
+@container thread (max-width: 640px) {
+  .chat-ways {
+    grid-template-columns: 1fr 1fr;
+  }
+  /* The composer has to stay on the first screen: icon beside title, and the
+     mark goes - the app's own bar shows it just above. */
+  .chat-welcome-mark,
+  .chat-way-text {
+    display: none;
+  }
+  .chat-ways {
+    margin-top: var(--space-4);
+    gap: var(--space-2);
+  }
+  .chat-way {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-2);
+    border-radius: var(--radius-lg);
+  }
+  .chat-way-icon {
+    flex: none;
+    width: 2.25rem;
+    height: 2.25rem;
+    margin: 0;
+  }
+  .chat-way-title {
+    font-size: var(--text-sm);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chat-way {
+    transition: none;
+  }
+  .chat-way:hover {
+    translate: none;
+  }
+}
+/* The chapter Fahem answers from, as a quiet pill under the prompt. */
 .chat-chapter-pick {
+  position: relative;
   display: inline-flex;
   align-items: center;
-  align-self: center;
-  gap: var(--space-2);
-  padding: 4px 4px 4px var(--space-3);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-full);
-  background: var(--bg-alt);
+  max-width: 100%;
+  margin-top: var(--space-4);
   color: var(--fg-dim);
-  font-size: var(--text-sm);
-  font-weight: 600;
+}
+.chat-chapter-pick .nav-icon {
+  position: absolute;
+  left: var(--space-3);
+  width: 18px;
+  height: 18px;
+  pointer-events: none;
+}
+.chat-chapter-pick .nav-icon:last-child {
+  right: var(--space-3);
+  left: auto;
+  width: 16px;
+  height: 16px;
 }
 .chat-chapter-pick select {
-  min-height: 2rem;
-  max-width: min(22rem, 60vw);
-  padding: 0 var(--space-2);
-  border: 0;
+  appearance: none;
+  min-height: var(--tap);
+  max-width: 100%;
+  padding: 0 calc(var(--space-3) + 16px + var(--space-2)) 0
+    calc(var(--space-3) + 18px + var(--space-2));
+  overflow: hidden;
+  border: 1px solid var(--line);
   border-radius: var(--radius-full);
   background: var(--bg);
   color: var(--fg);
   font: inherit;
   font-size: var(--text-sm);
+  font-weight: 600;
+  text-overflow: ellipsis;
   cursor: pointer;
+}
+.chat-chapter-pick select:hover {
+  border-color: var(--accent);
 }
 .chat-chapter-pick select:focus-visible {
   outline: 2px solid transparent;
   box-shadow: var(--focus-ring);
 }
-.chat-suggest {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
+/* Two lists side by side where there is room; one alone takes the width. */
+.chat-starters {
+  width: 100%;
+  max-width: calc(48rem + 2 * var(--space-4));
+  margin: var(--space-5) auto 0;
+  padding: 0 var(--space-4);
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  gap: var(--space-5);
 }
-.chat-suggest-title {
-  margin: 0;
-  font-size: var(--text-xs);
+.starter-group {
+  min-width: 0;
+}
+.starter-title {
+  margin: 0 0 var(--space-1);
+  padding-inline: var(--space-3);
+  font-size: var(--text-sm);
   font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   color: var(--fg-dim);
-  text-align: center;
 }
-.chat-suggest-list {
+.starter-list {
   list-style: none;
   margin: 0;
   padding: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
-  gap: var(--space-3);
 }
-.chat-suggest-item {
+.starter-item {
   width: 100%;
-  height: 100%;
+  /* One height with or without a second line, so the two lists line up. */
+  min-height: 3.5rem;
   display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  background: var(--bg);
-  font: inherit;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
   color: inherit;
+  font: inherit;
   text-align: left;
   cursor: pointer;
-  transition:
-    border-color var(--dur-fast) var(--ease),
-    background-color var(--dur-fast) var(--ease);
+  transition: background-color var(--dur-fast) var(--ease);
 }
-.chat-suggest-item:hover {
-  border-color: var(--accent);
+.starter-item:hover {
   background: var(--bg-alt);
 }
-.chat-suggest-item:focus-visible {
+.starter-item:focus-visible {
   outline: 2px solid transparent;
   box-shadow: var(--focus-ring);
 }
-/* A numbered head row, with a return glyph that slides in on hover: the card
-   says "this goes into the box", not "this sends". */
-.chat-suggest-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: var(--space-1);
-}
-.chat-suggest-index {
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  font-weight: 700;
-  background: var(--brand-grad);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-@media (forced-colors: active) {
-  .chat-suggest-index {
-    background: none;
-    color: CanvasText;
-  }
-}
-.chat-suggest-go {
+.starter-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
   color: var(--accent);
-  opacity: 0;
-  translate: -4px 0;
-  transition:
-    opacity var(--dur-base) var(--ease),
-    translate var(--dur-base) var(--ease);
 }
-.chat-suggest-item:hover .chat-suggest-go,
-.chat-suggest-item:focus-visible .chat-suggest-go {
-  opacity: 1;
-  translate: 0 0;
+.starter-icon .nav-icon {
+  width: 18px;
+  height: 18px;
 }
-.chat-suggest-item:hover {
-  box-shadow: 0 14px 28px -20px rgb(40 40 100 / 0.5);
+.starter-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
 }
-.chat-suggest-name {
+.starter-name,
+.starter-meta {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.starter-name {
   font-size: var(--text-sm);
   font-weight: 600;
-  line-height: var(--leading-tight);
 }
-/* Two lines of the énoncé; the whole text goes into the composer on click. */
-.chat-suggest-q {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
+.starter-meta {
   font-size: var(--text-xs);
-  line-height: var(--leading-normal);
   color: var(--fg-dim);
 }
 @media (prefers-reduced-motion: reduce) {
-  .chat-suggest-item,
-  .chat-suggest-go {
+  .starter-item {
     transition: none;
   }
 }
 
+/* ---------- the workspace (WorkPanel.jsx, SolutionCard.jsx) ----------
+   A solution beside the thread, so it stays in view while the student asks
+   about it. */
+.work {
+  flex: 1.3 1 0;
+  min-width: 0;
+  margin: 0 var(--space-3) var(--space-3) 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 1.25rem;
+  background: var(--bg);
+}
+/* No room beside the thread: over it, from the bottom edge. */
+.work.is-sheet {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 41;
+  height: 88dvh;
+  margin: 0;
+  border-width: 1px 0 0;
+  border-radius: 1.25rem 1.25rem 0 0;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.work-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border-bottom: 1px solid var(--line);
+}
+.work-tabs {
+  min-width: 0;
+  display: flex;
+  gap: 2px;
+}
+.work-tab {
+  min-height: var(--tap);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--fg-dim);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+.work-tab:hover {
+  color: var(--fg);
+}
+.work-tab[aria-selected="true"] {
+  background: var(--bg-alt);
+  color: var(--fg);
+}
+.work-tab:focus-visible,
+.work-n button:focus-visible,
+.work-card:focus-visible,
+.line-ref:focus-visible {
+  outline: 2px solid transparent;
+  box-shadow: var(--focus-ring);
+}
+@media (forced-colors: active) {
+  .work-tab[aria-selected="true"] {
+    outline: 1px solid CanvasText;
+  }
+}
+.work-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  /* Its sr-only header is positioned; it must scroll with this box. */
+  position: relative;
+}
+.work-body:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.work-md {
+  padding: var(--space-4);
+}
+.work-code {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+.work-code + .work-code {
+  border-top: 1px solid var(--line);
+}
+.work-code th {
+  padding: var(--space-1) var(--space-3);
+  color: var(--fg-dim);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-align: left;
+}
+.work-col {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.work-code td {
+  padding: 3px var(--space-3);
+  vertical-align: top;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.work-code tbody tr:last-child td {
+  padding-bottom: var(--space-3);
+}
+.work-code .work-py {
+  color: color-mix(in srgb, var(--accent) 60%, var(--fg));
+}
+.work-code :is(th, td):first-child {
+  width: 3rem;
+  padding: 0 0 0 var(--space-2);
+}
+.work-n button {
+  width: 100%;
+  min-height: 1.85rem;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--fg-dim);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  cursor: pointer;
+}
+.work-n button:hover {
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+.work-code tbody tr:hover td {
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+}
+.work-code tbody tr.is-marked td {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+.work-code tbody tr.is-marked td:first-child {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.work-run {
+  flex: none;
+  max-height: 55%;
+  overflow: auto;
+  padding: var(--space-2) var(--space-3);
+  border-top: 1px solid var(--line);
+}
+.work-run .py-run-wrap {
+  margin: 0;
+}
+@media (max-width: 560px) {
+  .work-code {
+    font-size: 0.8rem;
+  }
+  .work-code :is(th, td) {
+    padding-inline: var(--space-1) 2px;
+  }
+  .work-code :is(th, td):first-child {
+    width: 2.25rem;
+    padding-left: 2px;
+  }
+}
+/* In the thread: the card that stands for the solution. */
+.work-card {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: var(--space-3) 0;
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.work-card:hover,
+.work-card.is-open {
+  border-color: var(--accent);
+}
+.work-card .starter-text {
+  flex: 1;
+}
+.work-card > .nav-icon {
+  color: var(--fg-dim);
+}
+/* A quoted line that is in the solution on show. */
+.line-ref {
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+.md .line-ref code {
+  background: color-mix(in srgb, var(--accent) 12%, var(--bg));
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--accent) 50%, transparent);
+  text-underline-offset: 3px;
+}
+.line-ref:hover code {
+  text-decoration-color: currentColor;
+}
+
 /* ---------- messages ---------- */
 .msg {
-  max-width: 52rem;
-  margin: 0 auto 1.6rem;
+  max-width: 48rem;
+  margin: 0 auto var(--space-6);
 }
 .msg-user {
   display: flex;
@@ -1121,14 +1369,13 @@ h3 {
 .msg-assistant {
   display: flow-root;
 }
-/* The student's side: a violet-tinted bubble, squared off at the corner that
-   points to them, so "who said this" reads at a glance without a label. */
+/* The student's side: a soft neutral bubble. Its place on the right already
+   says whose it is; colour is kept for what can be acted on. */
 .msg-user .bubble {
-  max-width: 80%;
-  padding: var(--space-2) var(--space-4);
-  border: 1px solid rgb(106 79 224 / 0.22);
-  border-radius: var(--radius-lg) var(--radius-lg) var(--radius-sm) var(--radius-lg);
-  background: rgb(106 79 224 / 0.1);
+  max-width: min(85%, 36rem);
+  padding: var(--space-3) var(--space-4);
+  border-radius: 1.25rem 1.25rem var(--radius-sm) 1.25rem;
+  background: color-mix(in srgb, var(--fg) 7%, var(--canvas));
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -1362,13 +1609,20 @@ h3 {
    Algorithme|Python table scrolls sideways here on a phone instead of
    widening the page. */
 .md-table {
-  margin: 0.7rem 0;
+  width: fit-content;
   max-width: 100%;
+  margin: var(--space-3) 0;
   overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--bg);
+}
+.md-table:has(.algo-col-header) {
+  width: auto;
 }
 .md table {
   border-collapse: collapse;
-  font-size: 0.88rem;
+  font-size: 0.9rem;
 }
 /* The solution table spans the answer, and both of its columns are code:
    Python set in a proportional face beside a monospace Algorithme column
@@ -1378,34 +1632,46 @@ h3 {
   width: 100%;
   table-layout: fixed;
 }
+/* Two code panes read line against line: no rules between the lines, one
+   between the panes, and the row under the pointer lit across both. */
 .md-table:has(.algo-col-header) td {
+  padding-block: 3px;
+  border-top: 0;
   font-family: var(--font-mono);
-  font-size: 0.85em;
+  font-size: 0.875rem;
   line-height: 1.6;
   overflow-wrap: anywhere;
 }
-.md-table:has(.algo-col-header) th {
-  padding: 0.35rem 0.55rem;
-  font-family: var(--font-mono);
-  font-size: 0.8em;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  color: var(--fg-dim);
-  vertical-align: middle;
+.md-table:has(.algo-col-header) tbody tr:first-child td {
+  padding-top: var(--space-3);
 }
-/* The label's own 0.8em would compound with the header's 0.8em above. */
-.md-table:has(.algo-col-header) .algo-header-label {
-  font-size: inherit;
+.md-table:has(.algo-col-header) tbody tr:last-child td {
+  padding-bottom: var(--space-3);
+}
+.md-table:has(.algo-col-header) tbody tr:hover td {
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+}
+.md-table:has(.algo-col-header) :is(th, td) + :is(th, td) {
+  border-left: 1px solid var(--line);
+}
+.md-table:has(.algo-col-header) th {
+  padding-block: 0;
+  vertical-align: middle;
 }
 .md th,
 .md td {
-  border: 1px solid var(--line);
-  padding: 0.35rem 0.55rem;
+  padding: var(--space-2) var(--space-4);
+  border: 0;
+  border-top: 1px solid var(--line);
   text-align: left;
   vertical-align: top;
 }
-.md th {
+.md thead th {
+  border-top: 0;
   background: var(--bg-alt);
+  color: var(--fg-dim);
+  font-size: var(--text-sm);
+  font-weight: 600;
 }
 .md code {
   background: var(--bg-alt);
@@ -1425,36 +1691,15 @@ h3 {
   padding: 0;
 }
 
-/* ---------- algorithme column (chat-style code panel) ----------
+/* ---------- algorithme column ----------
    Applied only to th/td cells remarkAlgoTable.js marked - the Algorithme
-   column of the Algorithme|Python solution table. Every other table
-   (declaration table, GroundingStrip) is unaffected. A left accent stripe +
-   shaded background reads as "this column is code", without fighting
-   border-collapse:collapse for rounded table-cell corners. */
-.algo-col-header,
-.algo-col-cell {
-  background: var(--bg-alt) !important;
-  border-left: 3px solid var(--accent) !important;
-  font-family: var(--font-mono);
-  font-size: 0.85em;
-}
-.algo-col-header {
-  padding: 0 !important;
-}
+   column of the Algorithme|Python solution table. */
 .algo-header-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
-  padding: 0.35rem 0.55rem;
-  border-bottom: 1px solid var(--line);
-  font-family: var(--font-mono);
-  font-weight: 600;
-}
-.algo-header-label {
-  color: var(--fg-dim);
-  font-size: 0.8em;
-  letter-spacing: 0.02em;
+  margin-right: calc(-1 * var(--space-3));
 }
 .algo-copy-btn {
   min-width: var(--tap);
@@ -1500,10 +1745,10 @@ h3 {
 .composer {
   position: relative;
   padding: var(--space-2) var(--space-4)
-    calc(var(--space-4) + env(safe-area-inset-bottom, 0px));
+    calc(var(--space-2) + env(safe-area-inset-bottom, 0px));
   background: var(--canvas);
 }
-.composer::before {
+.chat-col:not(.is-empty) .composer::before {
   content: "";
   position: absolute;
   inset: auto 0 100% 0;
@@ -1511,33 +1756,30 @@ h3 {
   background: linear-gradient(to top, var(--canvas), transparent);
   pointer-events: none;
 }
-/* The card: the textarea on top, the context and the send control on a row
-   underneath - the layout chat apps have taught everyone. */
+/* The card: the textarea on top, one toolbar row underneath. */
 .composer-card {
-  max-width: 52rem;
+  max-width: 48rem;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
-  padding: var(--space-3) var(--space-3) var(--space-2) var(--space-4);
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-2) var(--space-2);
   border: 1px solid var(--line);
-  border-radius: calc(var(--radius-lg) + 4px);
+  border-radius: 1.5rem;
   background: var(--bg);
-  box-shadow: var(--shadow-md);
+  box-shadow: 0 8px 30px -14px rgb(20 10 50 / 0.18);
   transition:
     border-color var(--dur-fast) var(--ease),
     box-shadow var(--dur-base) var(--ease);
 }
-/* A soft halo on top of the accent border: the box being typed in is the
-   one thing on this screen that should look active. */
+/* The caret shows where typing goes; the card only firms up its edge. */
 .composer-card:focus-within {
-  border-color: var(--accent);
-  box-shadow:
-    var(--shadow-md),
-    0 0 0 3px rgb(63 111 181 / 0.18);
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+}
+.composer-card > :not(.composer-bar) {
+  margin-inline: var(--space-2);
 }
 .composer textarea {
-  width: 100%;
   min-height: 2.25rem;
   /* rem, not px: at 200% text zoom a 220px cap is half the lines it is meant
      to be, and the box stops growing while the text keeps coming. */
@@ -1557,23 +1799,20 @@ h3 {
 .composer-bar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
+  gap: var(--space-1);
 }
-.composer-context {
-  min-width: 0;
-  margin: 0;
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  font-size: var(--text-xs);
-  color: var(--fg-dim);
-}
-/* One line, whatever it is saying: the memory note at rest, the keyboard
-   legend while the box has focus, the drop target while a file is over it.
-   It never wraps, so the composer's height never jumps as it changes. */
+/* Under the card, one line, whatever it is saying: the memory note at rest,
+   the keyboard legend while the box has focus, the drop target while a file
+   is over it. Its line is always there, so nothing jumps as it changes. */
 .composer-hint {
+  max-width: 48rem;
+  min-height: 1.5em;
+  margin: var(--space-2) auto 0;
   overflow: hidden;
+  font-size: var(--text-xs);
+  line-height: 1.5;
+  color: var(--fg-dim);
+  text-align: center;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
@@ -1587,9 +1826,8 @@ h3 {
   flex: none;
   display: grid;
   place-items: center;
-  width: 2.25rem;
-  height: 2.25rem;
-  margin-left: calc(-1 * var(--space-2));
+  width: 2.5rem;
+  height: 2.5rem;
   border: 0;
   border-radius: var(--radius-full);
   background: none;
@@ -1626,7 +1864,7 @@ h3 {
 }
 .composer-attachment {
   align-self: flex-start;
-  max-width: 100%;
+  max-width: calc(100% - 2 * var(--space-2));
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -1789,13 +2027,11 @@ h3 {
 .composer-btn:disabled {
   cursor: not-allowed;
 }
-/* Something to send: white on the brand gradient, the same pairing as the
-   home screen's primary action (5.1:1 at its lightest end). */
+/* Something to send: the one filled control in the card. */
 .composer-btn.is-send:not(:disabled) {
   border-color: transparent;
-  background: var(--brand-grad);
-  color: #fff;
-  box-shadow: 0 10px 22px -12px var(--brand-violet);
+  background: var(--accent);
+  color: var(--accent-fg);
 }
 .composer-btn.is-send:not(:disabled):hover {
   filter: brightness(1.08);
@@ -1819,10 +2055,8 @@ h3 {
 /* Phones: the thread needs the height more than the card needs its air. */
 @media (max-width: 560px) {
   .composer {
-    padding: var(--space-1) var(--space-3) var(--space-3);
-  }
-  .composer-card {
-    padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+    padding: var(--space-1) var(--space-3)
+      calc(var(--space-2) + env(safe-area-inset-bottom, 0px));
   }
 }
 
@@ -1929,6 +2163,7 @@ h3 {
     opacity: 0;
     transition: opacity var(--dur-fast) var(--ease);
   }
+  .msg-assistant:last-child .msg-foot-tools,
   .msg-assistant:hover .msg-foot-tools,
   .msg-foot-tools:focus-within {
     opacity: 1;
@@ -1945,7 +2180,7 @@ h3 {
    The label is hidden the sr-only way, not with display:none: for Copier and
    Régénérer the label IS the button's accessible name, and removing it would
    leave a screen reader with an unnamed button. */
-@media (max-width: 560px) {
+@container thread (max-width: 620px) {
   .msg-foot-tools .msg-action-label {
     position: absolute;
     width: 1px;
@@ -5078,6 +5313,25 @@ h3 {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+/* Same rule as an answer's tools: there on hover or focus, and always where
+   there is no hover. */
+@media (hover: hover) and (pointer: fine) {
+  /* Out of the flow here, in the gap under the bubble: hidden, it must not
+     leave a hole between a question and its answer. */
+  .msg-user {
+    position: relative;
+  }
+  .msg-edit {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    opacity: 0;
+  }
+  .msg-user:hover .msg-edit,
+  .msg-edit:focus-visible {
+    opacity: 1;
+  }
+}
 .msg-feedback {
   display: inline-flex;
   align-items: center;
@@ -5132,88 +5386,17 @@ h3 {
 }
 
 /* --- chat: Mode guidé / Vérifier ma réponse ------------------------------------------------ */
-.composer-modes {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin-bottom: var(--space-2);
-}
-.mode-switch {
-  display: inline-flex;
-  padding: 3px;
-  border-radius: var(--radius-full);
-  background: var(--bg-alt);
-}
-.mode-option {
-  position: relative;
-  min-height: 2rem;
-  padding: 0 var(--space-3);
-  border: 0;
-  border-radius: var(--radius-full);
-  background: transparent;
-  color: var(--fg-dim);
-  font: inherit;
-  font-size: var(--text-sm);
-  font-weight: 600;
-  cursor: pointer;
-}
-.mode-option.is-on {
-  color: var(--accent);
-}
-.mode-option:disabled {
-  cursor: not-allowed;
-}
-.mode-option:focus-visible,
-.composer-check:focus-visible,
 .guided-btn:focus-visible {
   outline: 2px solid transparent;
   box-shadow: var(--focus-ring);
 }
-.mode-pill {
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: var(--bg);
-  box-shadow: 0 1px 3px rgb(0 0 0 / 0.12);
-}
-.mode-label {
-  position: relative;
-}
-.composer-check {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 2rem;
-  padding: 0 var(--space-3);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-full);
-  background: var(--bg);
-  color: var(--fg);
-  font: inherit;
-  font-size: var(--text-sm);
-  font-weight: 600;
-  cursor: pointer;
-}
-.composer-check:hover:not(:disabled) {
-  border-color: var(--accent);
-  color: var(--accent);
-}
-.composer-check:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-.composer-check svg {
-  width: 16px;
-  height: 16px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+/* Sent to be checked: it is the student's own code, so it is set as code. */
+.msg-user .bubble:has(.msg-mode-tag) {
+  font-family: var(--font-mono);
+  font-size: 0.9rem;
 }
 .msg-mode-tag {
+  font-family: var(--font-sans);
   display: block;
   margin-bottom: 4px;
   color: var(--accent);
@@ -5326,20 +5509,6 @@ h3 {
 }
 .check-correction-body {
   margin-top: var(--space-3);
-}
-
-@media (max-width: 560px) {
-  .composer-modes {
-    align-items: stretch;
-  }
-  .mode-switch,
-  .composer-check {
-    width: 100%;
-    justify-content: center;
-  }
-  .mode-option {
-    flex: 1;
-  }
 }
 
 /* --- Exécuter le Python (PythonRunner.jsx) --------------------------------------------------- */
@@ -6043,63 +6212,137 @@ h3 {
   border-radius: 50%;
 }
 
-/* --- composer: mode switch and check -------------------------------------------------------------- */
+/* --- composer toolbar: the way to answer, and the check -------------------------------------------- */
 .mode-switch {
   position: relative;
   display: grid;
   grid-template-columns: 1fr 1fr;
-  padding: 4px;
+  padding: 3px;
   border-radius: var(--radius-full);
   background: var(--bg-alt);
-  box-shadow: inset 0 0 0 1px var(--line);
 }
-.mode-switch .mode-pill {
+.mode-pill {
   position: absolute;
-  top: 4px;
-  bottom: 4px;
-  left: 4px;
-  width: calc(50% - 4px);
-  inset-inline-end: auto;
+  inset: 3px auto 3px 3px;
+  width: calc(50% - 3px);
   border-radius: var(--radius-full);
   background: var(--bg);
-  box-shadow:
-    0 1px 2px rgb(0 0 0 / 0.08),
-    0 4px 12px rgb(107 38 217 / 0.14);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.14);
 }
-.mode-switch.is-guided .mode-pill {
-  background: linear-gradient(135deg, #7c3aed, #6b26d9);
+:root[data-theme="dark"] .mode-pill {
+  background: color-mix(in srgb, var(--accent) 26%, var(--bg-alt));
 }
-.mode-option {
-  position: relative;
-  z-index: 1;
+.mode-option,
+.mode-other,
+.composer-check {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 2.25rem;
+  min-height: 2.5rem;
   padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--fg-dim);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
   white-space: nowrap;
-  transition: color 200ms;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--ease),
+    color var(--dur-fast) var(--ease);
 }
-.mode-switch.is-guided .mode-option.is-on {
-  color: #fff;
+.mode-option {
+  position: relative;
+  z-index: 1;
+  min-height: 2.125rem;
 }
-.mode-icon {
-  display: inline-block;
-  font-size: 1rem;
-  line-height: 1;
+.mode-option:hover:not(:disabled),
+.mode-option.is-on {
+  color: var(--fg);
 }
-.composer-check {
-  min-height: 2.25rem;
-  background:
-    linear-gradient(var(--bg), var(--bg)) padding-box,
-    linear-gradient(135deg, #22c55e, #6b26d9) border-box;
-  border: 1.5px solid transparent;
-}
-.composer-check:hover:not(:disabled) {
+.mode-option.is-on .nav-icon {
   color: var(--accent);
-  border-color: transparent;
-  box-shadow: 0 6px 16px rgb(107 38 217 / 0.16);
+}
+.mode-other:hover:not(:disabled),
+.composer-check:hover:not(:disabled) {
+  background: var(--bg-alt);
+  color: var(--fg);
+}
+.mode-option:disabled,
+.mode-other:disabled,
+.composer-check:disabled {
+  cursor: not-allowed;
+}
+.composer-check:disabled {
+  opacity: 0.6;
+}
+.mode-option:focus-visible,
+.mode-other:focus-visible,
+.composer-check:focus-visible {
+  outline: 2px solid transparent;
+  box-shadow: var(--focus-ring);
+}
+.composer-bar .nav-icon,
+.composer-check svg,
+.guided-btn .nav-icon {
+  width: 17px;
+  height: 17px;
+}
+.composer-check svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* Check and send, or send alone, sit at the far end. */
+.composer-check,
+.composer-bar > .composer-btn:not(.composer-check + *) {
+  margin-left: auto;
+}
+.mode-short {
+  display: none;
+}
+/* The selected choice has to show without the pill's colours. */
+@media (forced-colors: active) {
+  .mode-option.is-on {
+    outline: 1px solid CanvasText;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mode-option,
+  .mode-other,
+  .composer-check {
+    transition: none;
+  }
+}
+@container thread (max-width: 600px) {
+  .mode-long {
+    display: none;
+  }
+  .mode-short {
+    display: inline;
+  }
+  .mode-option,
+  .mode-other,
+  .composer-check {
+    padding-inline: var(--space-2);
+  }
+  .mode-option .nav-icon {
+    display: none;
+  }
+}
+/* The narrowest phones: the check keeps its icon (and its aria-label). */
+@container thread (max-width: 350px) {
+  .composer-check {
+    min-width: 2.5rem;
+  }
+  .composer-check .mode-short {
+    display: none;
+  }
 }
 
 /* --- Mode guidé: step chip and rail ------------------------------------------------------------------ */
@@ -6576,10 +6819,6 @@ h3 {
   .guided-btn {
     justify-content: center;
   }
-  .mode-option {
-    padding: 0 var(--space-2);
-    font-size: var(--text-xs);
-  }
   .pc-level {
     margin-left: 0;
   }
@@ -6852,80 +7091,5 @@ h3 {
   }
   .lp-parents {
     padding: var(--space-4);
-  }
-}
-
-/* --- composer: the discussion's mode, once fixed (Composer.jsx modeLocked) ------------------------ */
-.mode-locked {
-  display: inline-flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-.mode-locked-name {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35em;
-  min-height: 2rem;
-  padding: 0 var(--space-3);
-  border-radius: var(--radius-full);
-  background: var(--bg-alt);
-  box-shadow: inset 0 0 0 1px var(--line);
-  color: var(--fg);
-  font-size: var(--text-sm);
-  font-weight: 600;
-}
-.mode-locked.is-guided .mode-locked-name {
-  color: var(--accent);
-}
-.mode-locked-switch {
-  min-height: 2rem;
-  padding: 0 var(--space-2);
-  border: 0;
-  border-radius: var(--radius-full);
-  background: transparent;
-  color: var(--fg-dim);
-  font: inherit;
-  font-size: var(--text-sm);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  cursor: pointer;
-}
-.mode-locked-switch:hover:not(:disabled) {
-  color: var(--fg);
-}
-.mode-locked-switch:disabled {
-  cursor: not-allowed;
-  opacity: 0.6;
-}
-.mode-locked-switch:focus-visible {
-  outline: 2px solid transparent;
-  box-shadow: var(--focus-ring);
-}
-.mode-locked-switch {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35em;
-  text-decoration: none;
-}
-.mode-locked-long,
-.mode-locked-short {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-.mode-locked-short {
-  display: none;
-}
-@media (max-width: 560px) {
-  .mode-locked {
-    width: 100%;
-    flex-wrap: nowrap;
-    justify-content: space-between;
-  }
-  .mode-locked-long {
-    display: none;
-  }
-  .mode-locked-short {
-    display: inline;
   }
 }
