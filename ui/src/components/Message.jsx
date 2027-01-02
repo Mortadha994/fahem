@@ -2,6 +2,7 @@ import { memo, useState } from "react";
 import * as m from "motion/react-m";
 import Markdown from "./Markdown.jsx";
 import SolutionCard from "./SolutionCard.jsx";
+import { plainText } from "../lib/plainText.js";
 import NavIcon from "./NavIcon.jsx";
 import GroundingStrip from "./GroundingStrip.jsx";
 import Alert from "./ui/Alert.jsx";
@@ -97,7 +98,8 @@ function Message({
           {message.mode === "check" && (
             <span className="msg-mode-tag">Vérifier ma réponse</span>
           )}
-          {message.content}
+          {/* Code sent to be checked is shown exactly as it was typed. */}
+          {message.mode === "check" ? message.content : plainText(message.content)}
         </div>
         {/* Take the last question back into the composer, to fix and resend. */}
         {onEdit && (

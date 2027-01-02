@@ -5,6 +5,7 @@ import { ago } from "../lib/relativeTime.js";
 import { hasQuestion, statusOf } from "../lib/sessionGroups.js";
 import { rise, stagger } from "../lib/motion.js";
 import { chapterNumber } from "../lib/chapterNumber.js";
+import { plainTitle } from "../lib/plainText.js";
 import NavIcon from "./NavIcon.jsx";
 
 /**
@@ -57,7 +58,7 @@ export default function ChatResume() {
                   <NavIcon name="chat" />
                 </span>
                 <span className="starter-text">
-                  <span className="starter-name">{s.title}</span>
+                  <span className="starter-name">{plainTitle(s.title)}</span>
                   <span className="starter-meta">
                     {[
                       `Chapitre ${chapterNumber(s.chapitre)}`,

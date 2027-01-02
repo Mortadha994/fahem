@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { plainTitle } from "../lib/plainText.js";
 import { useNavigate } from "react-router-dom";
 import { useChatSessions } from "../lib/chatSessionsContext.js";
 import { ago } from "../lib/relativeTime.js";
@@ -72,7 +73,7 @@ export default function RecentSessions() {
                   aria-hidden="true"
                 />
                 <span className="recent-body">
-                  <span className="recent-title">{s.title}</span>
+                  <span className="recent-title">{plainTitle(s.title)}</span>
                   <span className="recent-meta">
                     Chapitre {chapterNumber(s.chapitre)}
                     {when && ` · ${when}`}

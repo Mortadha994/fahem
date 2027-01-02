@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { plainTitle } from "../lib/plainText.js";
 import { AnimatePresence } from "motion/react";
 import * as m from "motion/react-m";
 import Button from "./ui/Button.jsx";
@@ -241,7 +242,9 @@ function HistoryDialog({ onClose }) {
                                 {STATUS[status].glyph}
                               </span>
                               <span className="history-row-body">
-                                <span className="history-row-title">{s.title}</span>
+                                <span className="history-row-title">
+                                  {plainTitle(s.title)}
+                                </span>
                                 <span className="history-row-meta">
                                   Chapitre {chapterNumber(s.chapitre)}
                                   {hasQuestion(s) && s.updatedAt
@@ -285,8 +288,8 @@ function HistoryDialog({ onClose }) {
                               }}
                               aria-label={
                                 confirming
-                                  ? `Confirmer la suppression de ${s.title}`
-                                  : `Supprimer ${s.title}`
+                                  ? `Confirmer la suppression de ${plainTitle(s.title)}`
+                                  : `Supprimer ${plainTitle(s.title)}`
                               }
                               title={confirming ? "Confirmer" : "Supprimer"}
                             >
